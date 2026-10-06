@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { mockUser } from '../auth/mock-session'
 import { DossierContext } from './dossier-context'
-import type { SaveResult } from './dossier-context'
+import type { SaveResult, SyncStatus } from './dossier-context'
 import { readDossiers, sanitizeDossier, statuses, storageKey, today, validateDossier } from './dossier-model'
 import type { Dossier, DossierInput } from './types'
 import type { AcademicData } from './academic/types'
@@ -12,57 +12,64 @@ import { reviewImport } from '../administracion/import-model'
 import type { ImportBatch, ImportRow } from '../administracion/import-model'
 import { expedientsApi, isAutomatedTest } from '../../services/api'
 
+/** Devuelve los expedientes del servidor, `null` si no tiene ninguno y lanza si no responde. */
+async function fetchBackendDossiers(): Promise<Dossier[] | null> {
+  const list = await expedientsApi.list()
+  if (!list || !list.length) return null
+  const details = await Promise.all(
+    list.map(async (item) => {
+      try {
+        const { summary: s } = await expedientsApi.detail(item.id)
+        return sanitizeDossier({
+          id: s.number,
+          graduate: s.graduateName || 'Graduando',
+          studentCode: s.documentNumber || `COD-${s.graduateId}`,
+          school: s.schoolName || 'Ingeniería de Sistemas',
+          program: s.academicProgram || '',
+          degree: 'Título profesional',
+          modality: (s.modalityName as 'Tesis' | 'Artículo de investigación') || 'Tesis',
+          status: (s.statusName as DossierStatus) || 'En trámite',
+          openedAt: s.startDate,
+          updatedAt: s.updatedAt ? s.updatedAt.slice(0, 10) : today(),
+          updatedAtTime: s.updatedAt || new Date().toISOString(),
+          updatedBy: 'Servidor Backend',
+          research: s.researchTitle || 'Trabajo de investigación',
+          observations: s.statusName === 'Observado' ? 'Pendiente de subsanación de requisitos reglamentarios.' : '',
+          defenseAt: s.defenseDate ?? undefined,
+          defenseResult: (s.defenseResult as 'Pendiente' | 'Aprobado' | 'Desaprobado') ?? undefined,
+        } as Dossier)
+      } catch {
+        return null
+      }
+    })
+  )
+  return details.filter((d): d is Dossier => d !== null)
+}
+
 export function DossierProvider({ children }: { children: ReactNode }) {
   const [records, setRecords] = useState(readDossiers)
   const [storageWarning, setStorageWarning] = useState(false)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => isAutomatedTest() ? 'local' : 'loading')
+  const [attempt, setAttempt] = useState(0)
 
+  // Consulta el backend. Sin conexión se conservan los datos locales y se informa.
   useEffect(() => {
     if (isAutomatedTest()) return
-    let mounted = true
-    async function syncBackend() {
-      try {
-        const list = await expedientsApi.list()
-        if (!mounted || !list || !list.length) return
-        const details = await Promise.all(
-          list.map(async (item) => {
-            try {
-              const res = await expedientsApi.detail(item.id)
-              const s = res.summary
-              const mapped: Dossier = {
-                id: s.number,
-                graduate: s.graduateName || 'Graduando',
-                studentCode: s.documentNumber || `COD-${s.graduateId}`,
-                school: s.schoolName || 'Ingeniería de Sistemas',
-                program: s.academicProgram || '',
-                degree: 'Título profesional',
-                modality: (s.modalityName as 'Tesis' | 'Artículo de investigación') || 'Tesis',
-                status: (s.statusName as DossierStatus) || 'En trámite',
-                openedAt: s.startDate,
-                updatedAt: s.updatedAt ? s.updatedAt.slice(0, 10) : today(),
-                updatedAtTime: s.updatedAt || new Date().toISOString(),
-                updatedBy: 'Servidor Backend',
-                research: s.researchTitle || 'Trabajo de investigación',
-                observations: s.statusName === 'Observado' ? 'Pendiente de subsanación de requisitos reglamentarios.' : '',
-                defenseAt: s.defenseDate ?? undefined,
-                defenseResult: (s.defenseResult as 'Pendiente' | 'Aprobado' | 'Desaprobado') ?? undefined,
-              }
-              return sanitizeDossier(mapped)
-            } catch {
-              return null
-            }
-          })
-        )
-        const valid = details.filter((d): d is Dossier => d !== null)
-        if (valid.length && mounted) {
-          setRecords(valid)
-        }
-      } catch {
-        /* Backend desconectado: mantiene datos locales */
-      }
-    }
-    void syncBackend()
-    return () => { mounted = false }
-  }, [])
+    let active = true
+    fetchBackendDossiers()
+      .then((fetched) => {
+        if (!active) return
+        if (fetched === null) { setSyncStatus('local'); return }
+        if (fetched.length) { setRecords(fetched); setSyncStatus('synced') } else setSyncStatus('offline')
+      })
+      .catch(() => { if (active) setSyncStatus('offline') })
+    return () => { active = false }
+  }, [attempt])
+
+  function retrySync() {
+    setSyncStatus('loading')
+    setAttempt((current) => current + 1)
+  }
 
   function persist(next: Dossier[]) {
     try {
@@ -132,5 +139,5 @@ export function DossierProvider({ children }: { children: ReactNode }) {
     return batch
   }
 
-  return <DossierContext.Provider value={{ records, storageWarning, save, updateStatus, saveAcademic, importRecords }}>{children}</DossierContext.Provider>
+  return <DossierContext.Provider value={{ records, storageWarning, syncStatus, retrySync, save, updateStatus, saveAcademic, importRecords }}>{children}</DossierContext.Provider>
 }

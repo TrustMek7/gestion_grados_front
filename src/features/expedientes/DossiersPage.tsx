@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Plus, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, Loader2, Plus, Search } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { Badge } from '../../shared/ui/Badge'
 import { Button } from '../../shared/ui/Button'
@@ -25,7 +25,7 @@ const columns: { label: string; sort?: SortKey }[] = [
 ]
 
 export function DossiersPage() {
-  const { records, storageWarning } = useDossiers()
+  const { records, storageWarning, syncStatus, retrySync } = useDossiers()
   const [params, setParams] = useSearchParams()
   const filters: DossierFilters = {
     query: params.get('q') ?? '', school: params.get('escuela') ?? '', year: params.get('anio') ?? '',
@@ -61,8 +61,10 @@ export function DossiersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Expedientes" description="Consulta y mantenimiento de expedientes de grados y títulos. Datos de demostración." action={<Link to="/expedientes/nuevo" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Plus size={18} aria-hidden="true" />Nuevo expediente</Link>} />
+      <PageHeader title="Expedientes" description={`Consulta y mantenimiento de expedientes de grados y títulos. ${syncStatus === 'synced' ? 'Datos del servidor.' : 'Datos de demostración.'}`} action={<Link to="/expedientes/nuevo" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Plus size={18} aria-hidden="true" />Nuevo expediente</Link>} />
       {storageWarning && <p role="alert" className="rounded-lg bg-warning-soft p-4 text-sm text-warning">El almacenamiento de la pestaña no está disponible. Los cambios se perderán al recargar.</p>}
+      {syncStatus === 'loading' && <p role="status" className="flex items-center gap-2 rounded-lg bg-info-soft p-4 text-sm text-info"><Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />Consultando expedientes al servidor. Mientras tanto se muestran datos de demostración.</p>}
+      {syncStatus === 'offline' && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft p-4 text-sm text-warning"><p>No se pudo conectar con el servidor. Se muestran datos de demostración.</p><Button variant="secondary" onClick={retrySync}>Reintentar</Button></div>}
       <Card className="p-5 sm:p-6">
         <label htmlFor="dossier-search" className="mb-2 block text-xs font-medium text-muted">Buscar expediente</label>
         <div className="relative"><Search size={18} aria-hidden="true" className="absolute top-3.5 left-3 text-muted" /><input id="dossier-search" type="search" value={filters.query} onChange={(event) => filter('query', event.target.value)} placeholder="Número, graduando, código o título del trabajo…" className="min-h-11 w-full rounded-lg border border-outline bg-canvas py-2 pr-3 pl-10 text-sm" /></div>
@@ -99,7 +101,7 @@ export function DossiersPage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted">También puedes buscar por número de resolución, asesor o integrante del jurado.</p><Button variant="ghost" onClick={clear}>Limpiar filtros</Button></div>
       </Card>
       <Card className="min-w-0 overflow-hidden">
-        <div className="flex items-center justify-between gap-3 p-5"><h2 id="dossiers-title" className="text-lg font-semibold">Expedientes registrados</h2><Badge>{results.length} registros</Badge></div>
+        <div className="flex items-center justify-between gap-3 p-5"><h2 id="dossiers-title" className="text-lg font-semibold">Expedientes registrados</h2><div className="flex items-center gap-2">{syncStatus === 'synced' && <Badge tone="success">Servidor</Badge>}<Badge>{results.length} registros</Badge></div></div>
         {results.length ? <div role="region" aria-labelledby="dossiers-title" tabIndex={0} className="overflow-x-auto focus-visible:-outline-offset-2"><table className="w-full min-w-250 text-left text-sm"><caption className="sr-only">Expedientes de demostración. Los encabezados con botón permiten ordenar la tabla.</caption><thead className="border-y border-outline bg-brand-soft/30 text-[11px] tracking-wide text-muted uppercase"><tr>{columns.map(({ label, sort: key }) => {
           const active = key !== undefined && sort.key === key
           const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
