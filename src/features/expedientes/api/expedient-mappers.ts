@@ -3,6 +3,7 @@ import type {
   ExpedientResponse,
   GraduateRequest,
   GraduateResponse,
+  ResearchWorkRequest,
 } from './api-types'
 
 export interface ExpedientFormValues {
@@ -28,7 +29,9 @@ function nullableText(value: string): string | null {
 
 function nullableId(value: string): number | null {
   const trimmed = value.trim()
-  return trimmed ? Number(trimmed) : null
+  if (!/^\d+$/.test(trimmed)) return null
+  const id = Number(trimmed)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
 export function mapFormToGraduateRequest(form: GraduateFormValues): GraduateRequest {
@@ -43,8 +46,11 @@ export function mapFormToGraduateRequest(form: GraduateFormValues): GraduateRequ
 
 export function mapFormToExpedientRequest(
   form: ExpedientFormValues,
-  graduateId = Number(form.graduateId)
+  graduateId: number
 ): ExpedientRequest {
+  if (!Number.isSafeInteger(graduateId) || graduateId <= 0) {
+    throw new TypeError('El ID del egresado debe ser un entero válido.')
+  }
   return {
     number: form.number.trim(),
     startDate: form.startDate,
@@ -53,6 +59,18 @@ export function mapFormToExpedientRequest(
     statusId: nullableId(form.statusId),
     createdById: null,
     updatedById: null,
+  }
+}
+
+export function mapFormToResearchWorkRequest(
+  title: string,
+  expedientId: number,
+  modalityName: string | null
+): ResearchWorkRequest {
+  return {
+    expedientId,
+    workType: modalityName?.trim().slice(0, 50) || null,
+    title: title.trim(),
   }
 }
 
