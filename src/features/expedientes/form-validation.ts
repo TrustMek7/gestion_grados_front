@@ -88,7 +88,11 @@ export function mapApiErrorToFormErrors(error: ApiError): ApiFormErrors {
   let summaryError: string | null = null
 
   if (error.status === 409) {
-    fieldErrors.number = 'Ya existe un expediente con ese número.'
+    if (error.message.toLowerCase().includes('ya existe')) {
+      fieldErrors.number = 'Ya existe un expediente con ese número.'
+    } else {
+      summaryError = 'El recurso entra en conflicto con datos existentes. Revisa la información e intenta nuevamente.'
+    }
     return { fieldErrors, summaryError }
   }
 
