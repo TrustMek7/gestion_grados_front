@@ -12,6 +12,15 @@ export interface CatalogsState {
   reload: () => void
 }
 
+const catalogsTimeoutMs = 15_000
+
+class CatalogsTimeoutError extends Error {
+  constructor() {
+    super('La carga de catálogos tardó demasiado.')
+    this.name = 'CatalogsTimeoutError'
+  }
+}
+
 export function filterActiveCatalogItems(
   items: CatalogItem[],
   currentId?: number | null
@@ -20,6 +29,9 @@ export function filterActiveCatalogItems(
 }
 
 function catalogErrorMessage(error: unknown): string {
+  if (error instanceof CatalogsTimeoutError) {
+    return 'Los catálogos tardaron demasiado en cargar. Comprueba que el backend esté accesible y vuelve a intentar.'
+  }
   if (error instanceof NetworkError) {
     return 'No se pudo conectar con el servidor para cargar los catálogos.'
   }
@@ -47,26 +59,40 @@ export function useCatalogs(): CatalogsState {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
+    let timedOut = false
+    let timeoutId: number | undefined
 
     async function loadCatalogs() {
       setLoading(true)
       setError(null)
       try {
-        const [schoolsResult, modalitiesResult, statusesResult] = await Promise.all([
-          getSchools(signal),
-          getModalities(signal),
-          getStatuses(signal),
+        const timeout = new Promise<never>((_, reject) => {
+          timeoutId = window.setTimeout(() => {
+            timedOut = true
+            controller.abort()
+            reject(new CatalogsTimeoutError())
+          }, catalogsTimeoutMs)
+        })
+        const results = await Promise.race([
+          Promise.all([
+            getSchools(signal),
+            getModalities(signal),
+            getStatuses(signal),
+          ]),
+          timeout,
         ])
         if (signal.aborted) return
+        const [schoolsResult, modalitiesResult, statusesResult] = results
         setSchools(schoolsResult)
         setModalities(modalitiesResult)
         setStatuses(statusesResult)
       } catch (loadError) {
-        if (!signal.aborted && !isAbortError(loadError)) {
+        if ((timedOut || !signal.aborted) && !isAbortError(loadError)) {
           setError(catalogErrorMessage(loadError))
         }
       } finally {
-        if (!signal.aborted) setLoading(false)
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId)
+        if (!signal.aborted || timedOut) setLoading(false)
       }
     }
 
