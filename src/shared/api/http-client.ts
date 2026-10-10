@@ -1,21 +1,17 @@
-import { apiBaseUrl } from './config'
-
-class ApiError extends Error {
+export class ApiError extends Error {
   declare status: number
   declare error: string
   declare message: string
   declare validationErrors: Record<string, string>
   declare timestamp: string
 
-  constructor(
-    init: {
-      status: number
-      error: string
-      message: string
-      validationErrors?: Record<string, string>
-      timestamp?: string
-    }
-  ) {
+  constructor(init: {
+    status: number
+    error: string
+    message: string
+    validationErrors?: Record<string, string>
+    timestamp?: string
+  }) {
     super(init.message)
     this.name = 'ApiError'
     this.status = init.status
@@ -26,7 +22,7 @@ class ApiError extends Error {
   }
 }
 
-class NetworkError extends Error {
+export class NetworkError extends Error {
   declare status: number | null
 
   constructor(message: string, status: number | null = null) {
@@ -36,202 +32,104 @@ class NetworkError extends Error {
   }
 }
 
+type ApiErrorPayload = {
+  status?: unknown
+  error?: unknown
+  message?: unknown
+  validationErrors?: unknown
+  timestamp?: unknown
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return typeof value === 'object' && value !== null
+    && Object.values(value).every((item) => typeof item === 'string')
+}
+
 async function parseJsonOrError(response: Response): Promise<ApiError | null> {
+  if (response.ok) return null
+
   try {
     const text = await response.text()
-    let data: unknown
-    try {
-      data = JSON.parse(text)
-    } catch {
-      if (!response.ok) {
-        return new ApiError({
-          status: response.status,
-          error: 'Error',
-          message: 'Unknown error',
-          timestamp: new Date().toISOString(),
-        })
-      }
-      return null
-    }
-
-    if (!response.ok) {
-      return new ApiError({
-        status: (data as { timestamp: string; status: number; error: string; message: string; validationErrors: Record<string, string> }).status,
-        error: (data as { timestamp: string; status: number; error: string; message: string; validationErrors: Record<string, string> }).error,
-        message: (data as { timestamp: string; status: number; error: string; message: string; validationErrors: Record<string, string> }).message,
-        validationErrors: (data as { timestamp: string; status: number; error: string; message: string; validationErrors: Record<string, string> }).validationErrors,
-        timestamp: (data as { timestamp: string; status: number; error: string; message: string; validationErrors: Record<string, string> }).timestamp,
-      })
-    }
-
-    return null
+    const payload: unknown = JSON.parse(text)
+    if (typeof payload !== 'object' || payload === null) throw new Error('Invalid API error body')
+    const data = payload as ApiErrorPayload
+    return new ApiError({
+      status: typeof data.status === 'number' ? data.status : response.status,
+      error: typeof data.error === 'string' ? data.error : 'Error',
+      message: typeof data.message === 'string' ? data.message : 'Ocurrió un error inesperado en el servidor.',
+      validationErrors: isStringRecord(data.validationErrors) ? data.validationErrors : {},
+      timestamp: typeof data.timestamp === 'string' ? data.timestamp : undefined,
+    })
   } catch {
-    if (!response.ok) {
-      return new ApiError({
-        status: response.status,
-        error: 'Error',
-        message: 'Unknown error',
-        timestamp: new Date().toISOString(),
-      })
-    }
-    return null
+    return new ApiError({
+      status: response.status,
+      error: 'Error',
+      message: 'Ocurrió un error inesperado en el servidor.',
+    })
   }
 }
 
-export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const url = `${apiBaseUrl}${path}`
-
+async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const init: RequestInit = {
-    method: 'GET',
+    method,
     headers: {
-      'Content-Type': 'application/json',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
     },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal,
   }
 
+  let response: Response
   try {
-    const response = await fetch(url, init)
-
-    if (response.status === 204) {
-      return {} as T
-    }
-
-    const apiError = await parseJsonOrError(response)
-    if (apiError) {
-      throw apiError
-    }
-
-    return {} as T
+    response = await fetch(url, init)
   } catch (error) {
-    const err = error as Error
-    if (err.name === 'AbortError') {
-      throw error
-    }
-    if (error instanceof TypeError) {
-      throw new NetworkError(error.message)
-    }
+    if (error instanceof TypeError) throw new NetworkError(error.message)
     throw error
+  }
+
+  const apiError = await parseJsonOrError(response)
+  if (apiError) throw apiError
+
+  if (response.status === 204) return undefined as T
+
+  const text = await response.text()
+  if (!text.trim()) return undefined as T
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new ApiError({
+      status: response.status,
+      error: 'InvalidResponse',
+      message: 'La respuesta del servidor no es JSON válido.',
+      validationErrors: {},
+      timestamp: new Date().toISOString(),
+    })
   }
 }
 
-export async function post<TResponse, TBody = unknown>(
-  path: string,
+export function get<T>(url: string, signal?: AbortSignal): Promise<T> {
+  return request<T>('GET', url, undefined, signal)
+}
+
+export function post<TResponse, TBody = unknown>(
+  url: string,
   body: TBody,
   signal?: AbortSignal
 ): Promise<TResponse> {
-  const url = `${apiBaseUrl}${path}`
-
-  const init: RequestInit = {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
-    },
-    body: JSON.stringify(body),
-    signal,
-  }
-
-  try {
-    const response = await fetch(url, init)
-
-    if (response.status === 204) {
-      return {} as TResponse
-    }
-
-    const apiError = await parseJsonOrError(response)
-    if (apiError) {
-      throw apiError
-    }
-
-    return {} as TResponse
-  } catch (error) {
-    const err = error as Error
-    if (err.name === 'AbortError') {
-      throw error
-    }
-    if (error instanceof TypeError) {
-      throw new NetworkError(error.message)
-    }
-    throw error
-  }
+  return request<TResponse>('POST', url, body, signal)
 }
 
-export async function put<TResponse, TBody = unknown>(
-  path: string,
+export function put<TResponse, TBody = unknown>(
+  url: string,
   body: TBody,
   signal?: AbortSignal
 ): Promise<TResponse> {
-  const url = `${apiBaseUrl}${path}`
-
-  const init: RequestInit = {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
-    },
-    body: JSON.stringify(body),
-    signal,
-  }
-
-  try {
-    const response = await fetch(url, init)
-
-    if (response.status === 204) {
-      return {} as TResponse
-    }
-
-    const apiError = await parseJsonOrError(response)
-    if (apiError) {
-      throw apiError
-    }
-
-    return {} as TResponse
-  } catch (error) {
-    const err = error as Error
-    if (err.name === 'AbortError') {
-      throw error
-    }
-    if (error instanceof TypeError) {
-      throw new NetworkError(error.message)
-    }
-    throw error
-  }
+  return request<TResponse>('PUT', url, body, signal)
 }
 
-export async function del(path: string, signal?: AbortSignal): Promise<void> {
-  const url = `${apiBaseUrl}${path}`
-
-  const init: RequestInit = {
-    method: 'DELETE',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
-    },
-    signal,
-  }
-
-  try {
-    const response = await fetch(url, init)
-
-    if (response.status === 204) {
-      return
-    }
-
-    const apiError = await parseJsonOrError(response)
-    if (apiError) {
-      throw apiError
-    }
-  } catch (error) {
-    const err = error as Error
-    if (err.name === 'AbortError') {
-      throw error
-    }
-    if (error instanceof TypeError) {
-      throw new NetworkError(error.message)
-    }
-    throw error
-  }
+export async function del(url: string, signal?: AbortSignal): Promise<void> {
+  await request<void>('DELETE', url, undefined, signal)
 }
 
 // Punto de extensión para el token de autorización.
@@ -240,3 +138,4 @@ export async function del(path: string, signal?: AbortSignal): Promise<void> {
 export function getAuthToken(): string | undefined {
   return undefined
 }
+

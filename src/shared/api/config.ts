@@ -1,10 +1,10 @@
 const rawBaseUrl = import.meta.env.VITE_API_BASE_URL
 
-if (!rawBaseUrl) {
+if (!rawBaseUrl && !import.meta.env.DEV) {
   throw new Error('VITE_API_BASE_URL no está definido. Revisa tu archivo .env.')
 }
 
-export const apiBaseUrl: string = rawBaseUrl.replace(/\/+$/, '')
+export const apiBaseUrl: string = (rawBaseUrl || 'http://localhost:8080/api/v1').replace(/\/+$/, '')
 
 // Helper para construir URLs completas sin dobles barras
 export const api = {
