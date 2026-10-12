@@ -43,7 +43,7 @@ export function LoginPage() {
 
   useEffect(() => {
     // Solo carga Google Identity Services en entorno real de navegador (no en test automatizado)
-    if (isAutomatedTest()) return
+    if (isAutomatedTest() || !GOOGLE_CLIENT_ID) return
     let mounted = true
     loadGoogleScript().then(() => {
       if (!mounted) return
@@ -154,7 +154,9 @@ export function LoginPage() {
                   ? 'Esperando selección de cuenta en la ventana de Google…'
                   : googleReady
                     ? 'Acceso institucional UNSA mediante Google Identity Services.'
-                    : 'Acceso simulado. No se conecta con Google ni utiliza una cuenta real.'}
+                    : !GOOGLE_CLIENT_ID
+                      ? 'Configura VITE_GOOGLE_CLIENT_ID para habilitar el acceso con Google.'
+                      : 'Acceso simulado. No se conecta con Google ni utiliza una cuenta real.'}
             </p>
           </div>
 
