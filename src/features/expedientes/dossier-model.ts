@@ -117,7 +117,7 @@ function isDossier(value: unknown): value is Dossier {
     && (record.academic === undefined || (isAcademicData(record.academic) && validateAcademic(record.academic, record.openedAt as string, today()).length === 0))
 }
 
-function validDate(value: string) {
+export function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
 }
 

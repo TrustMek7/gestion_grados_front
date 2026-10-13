@@ -28,8 +28,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let email = decoded.email || 'usuario@unsa.edu.pe'
       let role = 'ADMIN_GT'
 
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 8000)
       try {
-        const backendUser = await authApi.me()
+        const backendUser = await authApi.me(controller.signal)
         if (backendUser) {
           fullName = backendUser.fullName || fullName
           email = backendUser.email || email
@@ -37,6 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch {
         /* Si el backend no tiene endpoint o devuelve error temporal, usamos el perfil decodificado del JWT */
+      } finally {
+        clearTimeout(timeout)
       }
 
       const expiresAt = Date.now() + sessionDuration

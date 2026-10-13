@@ -6,7 +6,7 @@
 import { isAutomatedTest } from './api'
 
 export const GOOGLE_CLIENT_ID =
-  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
+  import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ||
   '1057211665863-ltc8etssds12rvru95v9nn61ene5rqeb.apps.googleusercontent.com'
 
 declare global {

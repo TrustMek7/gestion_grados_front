@@ -94,14 +94,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const authApi = {
-  me: () => request<{
+  me: (signal?: AbortSignal) => request<{
     id: number
     email: string
     fullName: string
     googleSubject?: string
     role: string
     active: boolean
-  }>('/auth/me'),
+  }>('/auth/me', { signal }),
 }
 
 export const catalogsApi = {
