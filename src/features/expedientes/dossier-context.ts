@@ -11,6 +11,8 @@ export const DossierContext = createContext<{
   records: Dossier[]
   storageWarning: boolean
   syncStatus: SyncStatus
+  /** Expedientes del servidor que no se muestran por no poder representarse en el front. */
+  syncSkipped: number
   retrySync: () => void
   save: (input: DossierInput, previousId?: string) => SaveResult
   updateStatus: (id: string, status: DossierStatus, observations?: string) => SaveResult

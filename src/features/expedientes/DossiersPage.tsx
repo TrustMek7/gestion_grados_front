@@ -25,7 +25,7 @@ const columns: { label: string; sort?: SortKey }[] = [
 ]
 
 export function DossiersPage() {
-  const { records, storageWarning, syncStatus, retrySync } = useDossiers()
+  const { records, storageWarning, syncStatus, syncSkipped, retrySync } = useDossiers()
   const [params, setParams] = useSearchParams()
   const filters: DossierFilters = {
     query: params.get('q') ?? '', school: params.get('escuela') ?? '', year: params.get('anio') ?? '',
@@ -65,6 +65,7 @@ export function DossiersPage() {
       {storageWarning && <p role="alert" className="rounded-lg bg-warning-soft p-4 text-sm text-warning">El almacenamiento de la pestaña no está disponible. Los cambios se perderán al recargar.</p>}
       {syncStatus === 'loading' && <p role="status" className="flex items-center gap-2 rounded-lg bg-info-soft p-4 text-sm text-info"><Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />Consultando expedientes al servidor. Mientras tanto se muestran datos de demostración.</p>}
       {syncStatus === 'offline' && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft p-4 text-sm text-warning"><p>No se pudo conectar con el servidor. Se muestran datos de demostración.</p><Button variant="secondary" onClick={retrySync}>Reintentar</Button></div>}
+      {syncStatus === 'synced' && syncSkipped > 0 && <p role="status" className="rounded-lg bg-warning-soft p-4 text-sm text-warning">{syncSkipped} {syncSkipped === 1 ? 'expediente del servidor no se muestra' : 'expedientes del servidor no se muestran'} porque no tienen escuela, modalidad o estado reconocidos.</p>}
       <Card className="p-5 sm:p-6">
         <label htmlFor="dossier-search" className="mb-2 block text-xs font-medium text-muted">Buscar expediente</label>
         <div className="relative"><Search size={18} aria-hidden="true" className="absolute top-3.5 left-3 text-muted" /><input id="dossier-search" type="search" value={filters.query} onChange={(event) => filter('query', event.target.value)} placeholder="Número, graduando, código o título del trabajo…" className="min-h-11 w-full rounded-lg border border-outline bg-canvas py-2 pr-3 pl-10 text-sm" /></div>
