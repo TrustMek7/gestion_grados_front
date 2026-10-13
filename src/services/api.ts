@@ -111,7 +111,7 @@ export const catalogsApi = {
   getTeachers: () => request<Array<{ id: number; documentNumber?: string; fullName: string; email?: string }>>('/catalogs/teachers'),
 }
 
-/** Contrato de `GET /expedients/search` (ExpedientApiModels.Summary). Los campos opcionales llegan `null` si no existen. */
+/** Contrato de `GET /expedients/search` y `GET /expedients` (ExpedientApiModels.Summary). */
 export interface BackendExpedientSummary {
   id: number
   number: string
@@ -119,6 +119,7 @@ export interface BackendExpedientSummary {
   graduateId: number
   graduateName: string
   documentNumber: string | null
+  studentCode?: string | null
   schoolId: number | null
   schoolName: string | null
   academicProgram: string | null
@@ -130,39 +131,196 @@ export interface BackendExpedientSummary {
   defenseDate: string | null
   defenseResult: string | null
   updatedAt: string | null
+  degree?: string | null
+  observations?: string | null
+  createdByName?: string
+  updatedByName?: string
+  createdById?: number
+  updatedById?: number
 }
+
+export type ExpedientSummaryItem = BackendExpedientSummary
 
 /** Contrato de `GET /expedients/{id}/detail` (ExpedientApiModels.Detail). */
 export interface BackendExpedientDetail {
   summary: BackendExpedientSummary
-  resolutions: Array<{ id: number; number: string; date: string | null; type: string | null; fileUrl: string | null }>
-  advisor: { id: number; teacherId: number; teacherName: string; resolutionId: number | null; resolutionNumber: string | null; assignedAt: string | null } | null
-  jury: Array<{ id: number; teacherId: number; teacherName: string; role: 'PRESIDENTE' | 'SECRETARIO' | 'VOCAL' | 'ACCESITARIO'; resolutionId: number | null; resolutionNumber: string | null }>
-  draws: Array<{ id: number; date: string | null; resolutionId: number | null; resolutionNumber: string | null; teachers: Array<{ teacherId: number; teacherName: string }> }>
-  defense: { id: number; date: string | null; result: string | null } | null
+  resolutions: Array<{
+    id: number
+    number: string
+    date?: string | null
+    type?: string | null
+    fileUrl?: string | null
+  }>
+  advisor: {
+    id: number
+    teacherId: number
+    teacherName: string
+    resolutionId?: number | null
+    resolutionNumber?: string | null
+    assignedAt?: string | null
+  } | null
+  jury: Array<{
+    id: number
+    teacherId: number
+    teacherName: string
+    role: 'PRESIDENTE' | 'SECRETARIO' | 'VOCAL' | 'ACCESITARIO' | string
+    resolutionId?: number | null
+    resolutionNumber?: string | null
+  }>
+  draws: Array<{
+    id: number
+    date?: string | null
+    resolutionId?: number | null
+    resolutionNumber?: string | null
+    teachers?: Array<{ id?: number; fullName?: string; teacherId?: number; teacherName?: string }>
+  }>
+  defense?: {
+    id: number
+    date?: string | null
+    result?: string | null
+  } | null
+  degree?: string | null
+  observations?: string | null
+  graduate?: {
+    id: number
+    fullName: string
+    documentNumber?: string
+    studentCode?: string
+    schoolId?: number
+    schoolName?: string
+    academicProgram?: string
+  }
+  research?: {
+    id: number
+    title: string
+  }
 }
 
-export interface ExpedientSearchParams { search?: string; schoolId?: number; statusId?: number; modalityId?: number; year?: number }
+export type ExpedientDetailData = BackendExpedientDetail
+
+export interface ExpedientSearchParams {
+  search?: string
+  schoolId?: number | string
+  statusId?: number | string
+  modalityId?: number | string
+  year?: number | string
+  page?: number
+  size?: number
+}
+
+export interface ExpedientWritePayload {
+  number: string
+  startDate: string
+  degree?: string
+  modalityId?: number
+  statusId?: number
+  observations?: string
+  graduate: {
+    fullName: string
+    documentNumber?: string | null
+    studentCode?: string | null
+    schoolId?: number | null
+    academicProgram?: string | null
+  }
+  research?: {
+    title: string
+  } | null
+}
 
 export const expedientsApi = {
-  /** Una sola petición devuelve el resumen completo; todos los parámetros son opcionales. */
-  search: (params: ExpedientSearchParams = {}) => {
+  list: async (params?: ExpedientSearchParams): Promise<ExpedientSummaryItem[]> => {
     const query = new URLSearchParams()
-    Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== '') query.append(key, String(value)) })
+    if (params?.search) query.append('search', params.search)
+    if (params?.schoolId && params.schoolId !== 'all') query.append('schoolId', String(params.schoolId))
+    if (params?.statusId && params.statusId !== 'all') query.append('statusId', String(params.statusId))
+    if (params?.modalityId && params.modalityId !== 'all') query.append('modalityId', String(params.modalityId))
+    if (params?.year && params.year !== 'all') query.append('year', String(params.year))
+    if (params?.page !== undefined) query.append('page', String(params.page))
+    if (params?.size !== undefined) query.append('size', String(params.size))
+    const qs = query.toString() ? `?${query.toString()}` : ''
+    const res = await request<unknown>(`/expedients${qs}`)
+    if (Array.isArray(res)) return res as ExpedientSummaryItem[]
+    if (res && typeof res === 'object' && 'content' in res && Array.isArray((res as { content: unknown[] }).content)) {
+      return (res as { content: ExpedientSummaryItem[] }).content
+    }
+    return []
+  },
+
+  detail: (id: number | string): Promise<ExpedientDetailData> => {
+    const isNumeric = typeof id === 'number' || /^\d+$/.test(String(id))
+    const path = isNumeric ? `/expedients/${id}/detail` : `/expedients/${encodeURIComponent(String(id))}`
+    return request<ExpedientDetailData>(path)
+  },
+
+  search: (paramsOrQuery: ExpedientSearchParams | string = {}): Promise<BackendExpedientSummary[]> => {
+    if (typeof paramsOrQuery === 'string') {
+      return request<BackendExpedientSummary[]>(`/expedients/search?search=${encodeURIComponent(paramsOrQuery)}`)
+    }
+    const query = new URLSearchParams()
+    Object.entries(paramsOrQuery).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') query.append(key, String(value))
+    })
     return request<BackendExpedientSummary[]>(`/expedients/search${query.size ? `?${query}` : ''}`)
   },
 
-  detail: (id: number | string) => request<BackendExpedientDetail>(`/expedients/${id}/detail`),
+  create: (data: unknown) =>
+    request<{ id?: number; number?: string; summary?: ExpedientSummaryItem }>('/expedients', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
-  create: (data: unknown) => request<{ id: number; number: string }>('/expedients', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  }),
+  update: (id: number | string, data: unknown) =>
+    request<{ id?: number; summary?: ExpedientSummaryItem }>(`/expedients/${encodeURIComponent(String(id))}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
 
-  update: (id: number | string, data: unknown) => request<{ id: number }>(`/expedients/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(data),
-  }),
+  updateStatus: (number: string, status: string, observations?: string) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, observations: observations || '' }),
+    }),
+
+  updateAdvisor: (number: string, payload: { teacherId: number; resolutionNumber: string; assignedAt: string }) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/advisor`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  updateJury: (
+    number: string,
+    payload: { resolutionNumber: string; members: Array<{ teacherId: number; role: string }> }
+  ) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/jury`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  createDraw: (
+    number: string,
+    payload: { drawDate: string; resolutionNumber: string; teacherIds: number[] }
+  ) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/draw`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateDefense: (number: string, payload: { defenseDate: string; result: string }) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/defense`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  replaceAcademic: (id: number | string, payload: unknown) =>
+    request<ExpedientDetailData>(`/expedients/${id}/academic`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  delete: (number: string) =>
+    request<void>(`/expedients/${encodeURIComponent(number)}`, {
+      method: 'DELETE',
+    }),
 }
 
 export const dashboardApi = {

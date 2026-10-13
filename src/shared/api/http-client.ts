@@ -132,10 +132,12 @@ export async function del(url: string, signal?: AbortSignal): Promise<void> {
   await request<void>('DELETE', url, undefined, signal)
 }
 
-// Punto de extensión para el token de autorización.
-// Devuelve undefined hoy; cuando haya auth real, esta función debería
-// leer el token de la sesión OAuth2 y devolver la cadena.
+// Obtiene el token de autorización (JWT de Google o sesión activa).
 export function getAuthToken(): string | undefined {
-  return undefined
+  try {
+    return sessionStorage.getItem('unsa.auth-token') || undefined
+  } catch {
+    return undefined
+  }
 }
 

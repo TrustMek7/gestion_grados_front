@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { AlertCircle, ArrowLeft, CheckCircle2, Clock, FolderSearch, Pencil } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, FolderSearch, Pencil, X } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { AssignmentPanel } from './academic/AssignmentPanel'
 import { ResolutionPanel } from './academic/ResolutionPanel'
@@ -30,26 +30,53 @@ export function DossierDetailPage() {
   const { state } = useLocation()
   const [params] = useSearchParams()
   const [changingStatus, setChangingStatus] = useState(false)
-  const [statusFeedback, setStatusFeedback] = useState<{ error?: string; success?: string }>({})
+  const [statusFeedback, setStatusFeedback] = useState<{
+    error?: string
+    success?: string
+    targetStatus?: DossierStatus
+    backendSynced?: boolean
+    backendNote?: string
+  }>({})
+  const [submittingStatus, setSubmittingStatus] = useState(false)
 
   const record = records.find((item) => item.id === id)
   const [targetStatus, setTargetStatus] = useState<DossierStatus>(() => record?.status ?? 'Registrado')
   const [targetObservations, setTargetObservations] = useState(() => record?.observations ?? '')
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && statusFeedback.success) {
+        setStatusFeedback({})
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [statusFeedback.success])
 
   const sections = [['general', 'Datos generales'], ['asignaciones', 'Asesor y jurado'], ['resoluciones', 'Resoluciones'], ['sorteos', 'Sorteos externos'], ['sustentacion', 'Sustentación']]
   const section = sections.some(([key]) => key === params.get('seccion')) ? params.get('seccion') : 'general'
 
   if (!record) return <MissingDossier />
 
-  function handleUpdateStatus(e: FormEvent) {
+  async function handleUpdateStatus(e: FormEvent) {
     e.preventDefault()
     if (!record) return
-    const res = updateStatus(record.id, targetStatus, targetObservations)
-    if (!res.ok) {
-      setStatusFeedback({ error: res.message })
-    } else {
-      setStatusFeedback({ success: `Estado actualizado a «${targetStatus}» correctamente.` })
-      setChangingStatus(false)
+    setSubmittingStatus(true)
+    try {
+      const res = await updateStatus(record.id, targetStatus, targetObservations)
+      if (!res.ok) {
+        setStatusFeedback({ error: res.message })
+      } else {
+        setStatusFeedback({
+          success: `Estado actualizado a «${targetStatus}» correctamente.`,
+          targetStatus,
+          backendSynced: res.backendSynced,
+          backendNote: res.backendNote,
+        })
+        setChangingStatus(false)
+      }
+    } finally {
+      setSubmittingStatus(false)
     }
   }
 
@@ -58,9 +85,73 @@ export function DossierDetailPage() {
       <Link to={`/expedientes${(state as { listSearch?: string } | null)?.listSearch ?? ''}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand"><ArrowLeft size={16} aria-hidden="true" />Volver a expedientes</Link>
       <PageHeader title={record.id} description="Detalle del expediente de demostración." action={<Link to={`/expedientes/${encodeURIComponent(record.id)}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Pencil size={16} aria-hidden="true" />Editar expediente</Link>} />
       {state?.saved && section === 'general' && <p role="status" className="rounded-lg bg-success-soft p-4 text-sm text-success">Expediente guardado en la demostración.</p>}
-      {statusFeedback.success && <p role="status" className="rounded-lg bg-success-soft p-4 text-sm text-success">{statusFeedback.success}</p>}
       {statusFeedback.error && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{statusFeedback.error}</p>}
       {storageWarning && <p role="alert" className="rounded-lg bg-warning-soft p-4 text-sm text-warning">El navegador no permitió guardar en la pestaña. Los cambios se conservarán únicamente hasta recargar.</p>}
+
+      {/* Modal de confirmación tras actualizar estado */}
+      {statusFeedback.success && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="status-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200"
+        >
+          <div className="relative w-full max-w-md rounded-2xl border border-outline bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+            <button
+              type="button"
+              aria-label="Cerrar modal"
+              onClick={() => setStatusFeedback({})}
+              className="absolute top-4 right-4 rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-slate-700 transition-colors cursor-pointer"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+
+            <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-success-soft text-success shadow-xs">
+              <CheckCircle2 size={32} aria-hidden="true" />
+            </div>
+
+            <div className="mt-4 text-center">
+              <h2 id="status-modal-title" className="text-lg font-bold text-slate-900">
+                Estado del trámite actualizado
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                {statusFeedback.success}
+              </p>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-outline bg-canvas p-4 text-xs space-y-2.5">
+              <div className="flex justify-between items-center">
+                <span className="text-muted font-medium">Expediente:</span>
+                <span className="font-semibold text-brand">{record.id}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-muted font-medium">Nuevo estado:</span>
+                <Badge tone={statusTone[statusFeedback.targetStatus || record.status]}>
+                  {statusFeedback.targetStatus || record.status}
+                </Badge>
+              </div>
+              {!statusFeedback.backendSynced && statusFeedback.backendNote && (
+                <div className="pt-2.5 border-t border-outline flex items-start gap-2 text-[11px] text-muted leading-relaxed text-left">
+                  <span className="mt-1 size-2 rounded-full shrink-0 bg-warning" aria-hidden="true" />
+                  <span>{statusFeedback.backendNote}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <Button
+                type="button"
+                className="w-full justify-center"
+                onClick={() => setStatusFeedback({})}
+                autoFocus
+              >
+                Aceptar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <nav aria-label="Secciones del expediente" className="flex flex-wrap gap-2 border-b border-outline pb-3">
         {sections.map(([key, label]) => <Link key={key} to={`?seccion=${key}`} aria-current={section === key ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium ${section === key ? 'bg-brand text-white' : 'text-muted hover:bg-brand-soft hover:text-brand'}`}>{label}</Link>)}
       </nav>
@@ -156,8 +247,10 @@ export function DossierDetailPage() {
               </div>
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={() => setChangingStatus(false)}>Cancelar</Button>
-              <Button type="submit">Guardar nuevo estado</Button>
+              <Button type="button" variant="ghost" disabled={submittingStatus} onClick={() => setChangingStatus(false)}>Cancelar</Button>
+              <Button type="submit" disabled={submittingStatus}>
+                {submittingStatus ? 'Guardando…' : 'Guardar nuevo estado'}
+              </Button>
             </div>
           </form>
         </Card>

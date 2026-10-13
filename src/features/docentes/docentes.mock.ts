@@ -10,6 +10,11 @@ export const mockTeachers = [
   { id: 'DOC-008', name: 'Héctor Salinas', school: 'Ingeniería Civil' },
 ]
 
-export function teacherName(id: string) {
-  return mockTeachers.find((teacher) => teacher.id === id)?.name ?? 'Docente no disponible'
+export function teacherName(id: string | number) {
+  const strId = String(id)
+  return (
+    mockTeachers.find(
+      (teacher) => teacher.id === strId || teacher.id === `DOC-${strId.padStart(3, '0')}`
+    )?.name ?? 'Docente no disponible'
+  )
 }
