@@ -15,6 +15,13 @@ export function isAutomatedTest(): boolean {
   )
 }
 
+/** La sincronización con el servidor se omite en pruebas automáticas, salvo que una prueba de contrato la active. */
+export const E2E_BACKEND_KEY = 'unsa.e2e-backend'
+export function isBackendSyncEnabled(): boolean {
+  if (!isAutomatedTest()) return true
+  try { return sessionStorage.getItem(E2E_BACKEND_KEY) === '1' } catch { return false }
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message)
@@ -104,73 +111,48 @@ export const catalogsApi = {
   getTeachers: () => request<Array<{ id: number; documentNumber?: string; fullName: string; email?: string }>>('/catalogs/teachers'),
 }
 
+/** Contrato de `GET /expedients/search` (ExpedientApiModels.Summary). Los campos opcionales llegan `null` si no existen. */
+export interface BackendExpedientSummary {
+  id: number
+  number: string
+  startDate: string
+  graduateId: number
+  graduateName: string
+  documentNumber: string | null
+  schoolId: number | null
+  schoolName: string | null
+  academicProgram: string | null
+  modalityId: number | null
+  modalityName: string | null
+  statusId: number | null
+  statusName: string | null
+  researchTitle: string | null
+  defenseDate: string | null
+  defenseResult: string | null
+  updatedAt: string | null
+}
+
+/** Contrato de `GET /expedients/{id}/detail` (ExpedientApiModels.Detail). */
+export interface BackendExpedientDetail {
+  summary: BackendExpedientSummary
+  resolutions: Array<{ id: number; number: string; date: string | null; type: string | null; fileUrl: string | null }>
+  advisor: { id: number; teacherId: number; teacherName: string; resolutionId: number | null; resolutionNumber: string | null; assignedAt: string | null } | null
+  jury: Array<{ id: number; teacherId: number; teacherName: string; role: 'PRESIDENTE' | 'SECRETARIO' | 'VOCAL' | 'ACCESITARIO'; resolutionId: number | null; resolutionNumber: string | null }>
+  draws: Array<{ id: number; date: string | null; resolutionId: number | null; resolutionNumber: string | null; teachers: Array<{ teacherId: number; teacherName: string }> }>
+  defense: { id: number; date: string | null; result: string | null } | null
+}
+
+export interface ExpedientSearchParams { search?: string; schoolId?: number; statusId?: number; modalityId?: number; year?: number }
+
 export const expedientsApi = {
-  list: () => request<Array<{
-    id: number
-    number: string
-    startDate: string
-    graduateId: number
-    modalityId?: number
-    statusId?: number
-    createdById?: number
-    updatedById?: number
-  }>>('/expedients'),
+  /** Una sola petición devuelve el resumen completo; todos los parámetros son opcionales. */
+  search: (params: ExpedientSearchParams = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== '') query.append(key, String(value)) })
+    return request<BackendExpedientSummary[]>(`/expedients/search${query.size ? `?${query}` : ''}`)
+  },
 
-  detail: (id: number | string) => request<{
-    summary: {
-      id: number
-      number: string
-      startDate: string
-      graduateId: number
-      graduateName: string
-      documentNumber?: string
-      schoolId?: number
-      schoolName?: string
-      academicProgram?: string
-      modalityId?: number
-      modalityName?: string
-      statusId?: number
-      statusName?: string
-      researchTitle?: string
-      defenseDate?: string | null
-      defenseResult?: string | null
-      updatedAt?: string
-    }
-    resolutions: Array<{
-      id: number
-      number: string
-      date?: string
-      type?: string
-      fileUrl?: string
-    }>
-    advisor?: {
-      id: number
-      teacherId: number
-      teacherName: string
-      resolutionId?: number
-      resolutionNumber?: string
-      assignedAt?: string
-    } | null
-    jury: Array<{
-      id: number
-      teacherId: number
-      teacherName: string
-      role: string
-      resolutionId?: number
-    }>
-    draws: Array<{
-      id: number
-      date?: string
-      resolutionId?: number
-    }>
-    defense?: {
-      id: number
-      date?: string
-      result?: string
-    } | null
-  }>(`/expedients/${id}/detail`),
-
-  search: (query: string) => request<Array<unknown>>(`/expedients/search?search=${encodeURIComponent(query)}`),
+  detail: (id: number | string) => request<BackendExpedientDetail>(`/expedients/${id}/detail`),
 
   create: (data: unknown) => request<{ id: number; number: string }>('/expedients', {
     method: 'POST',
