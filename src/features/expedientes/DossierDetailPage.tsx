@@ -82,7 +82,7 @@ export function DossierDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/expedientes" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand"><ArrowLeft size={16} aria-hidden="true" />Volver a expedientes</Link>
+      <Link to={`/expedientes${(state as { listSearch?: string } | null)?.listSearch ?? ''}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand"><ArrowLeft size={16} aria-hidden="true" />Volver a expedientes</Link>
       <PageHeader title={record.id} description="Detalle del expediente de demostración." action={<Link to={`/expedientes/${encodeURIComponent(record.id)}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Pencil size={16} aria-hidden="true" />Editar expediente</Link>} />
       {state?.saved && section === 'general' && <p role="status" className="rounded-lg bg-success-soft p-4 text-sm text-success">Expediente guardado en la demostración.</p>}
       {statusFeedback.error && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{statusFeedback.error}</p>}

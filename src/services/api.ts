@@ -15,6 +15,13 @@ export function isAutomatedTest(): boolean {
   )
 }
 
+/** La sincronización con el servidor se omite en pruebas automáticas, salvo que una prueba de contrato la active. */
+export const E2E_BACKEND_KEY = 'unsa.e2e-backend'
+export function isBackendSyncEnabled(): boolean {
+  if (!isAutomatedTest()) return true
+  try { return sessionStorage.getItem(E2E_BACKEND_KEY) === '1' } catch { return false }
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message)
@@ -104,25 +111,26 @@ export const catalogsApi = {
   getTeachers: () => request<Array<{ id: number; documentNumber?: string; fullName: string; email?: string }>>('/catalogs/teachers'),
 }
 
-export interface ExpedientSummaryItem {
+/** Contrato de `GET /expedients/search` y `GET /expedients` (ExpedientApiModels.Summary). */
+export interface BackendExpedientSummary {
   id: number
   number: string
   startDate: string
   graduateId: number
-  graduateName?: string
-  documentNumber?: string
+  graduateName: string
+  documentNumber: string | null
   studentCode?: string | null
-  schoolId?: number
-  schoolName?: string
-  academicProgram?: string
-  modalityId?: number
-  modalityName?: string
-  statusId?: number
-  statusName?: string
-  researchTitle?: string
-  defenseDate?: string | null
-  defenseResult?: string | null
-  updatedAt?: string
+  schoolId: number | null
+  schoolName: string | null
+  academicProgram: string | null
+  modalityId: number | null
+  modalityName: string | null
+  statusId: number | null
+  statusName: string | null
+  researchTitle: string | null
+  defenseDate: string | null
+  defenseResult: string | null
+  updatedAt: string | null
   degree?: string | null
   observations?: string | null
   createdByName?: string
@@ -131,42 +139,45 @@ export interface ExpedientSummaryItem {
   updatedById?: number
 }
 
-export interface ExpedientDetailData {
-  summary: ExpedientSummaryItem
+export type ExpedientSummaryItem = BackendExpedientSummary
+
+/** Contrato de `GET /expedients/{id}/detail` (ExpedientApiModels.Detail). */
+export interface BackendExpedientDetail {
+  summary: BackendExpedientSummary
   resolutions: Array<{
     id: number
     number: string
-    date?: string
-    type?: string
-    fileUrl?: string
+    date?: string | null
+    type?: string | null
+    fileUrl?: string | null
   }>
-  advisor?: {
+  advisor: {
     id: number
     teacherId: number
     teacherName: string
-    resolutionId?: number
-    resolutionNumber?: string
-    assignedAt?: string
+    resolutionId?: number | null
+    resolutionNumber?: string | null
+    assignedAt?: string | null
   } | null
   jury: Array<{
     id: number
     teacherId: number
     teacherName: string
-    role: string
-    resolutionId?: number
-    resolutionNumber?: string
+    role: 'PRESIDENTE' | 'SECRETARIO' | 'VOCAL' | 'ACCESITARIO' | string
+    resolutionId?: number | null
+    resolutionNumber?: string | null
   }>
   draws: Array<{
     id: number
-    date?: string
-    resolutionId?: number
-    resolutionNumber?: string
-    teachers?: Array<{ id: number; fullName: string }>
+    date?: string | null
+    resolutionId?: number | null
+    resolutionNumber?: string | null
+    teachers?: Array<{ id?: number; fullName?: string; teacherId?: number; teacherName?: string }>
   }>
   defense?: {
     id: number
-    date?: string
-    result?: string
+    date?: string | null
+    result?: string | null
   } | null
   degree?: string | null
   observations?: string | null
@@ -183,6 +194,18 @@ export interface ExpedientDetailData {
     id: number
     title: string
   }
+}
+
+export type ExpedientDetailData = BackendExpedientDetail
+
+export interface ExpedientSearchParams {
+  search?: string
+  schoolId?: number | string
+  statusId?: number | string
+  modalityId?: number | string
+  year?: number | string
+  page?: number
+  size?: number
 }
 
 export interface ExpedientWritePayload {
@@ -205,15 +228,7 @@ export interface ExpedientWritePayload {
 }
 
 export const expedientsApi = {
-  list: async (params?: {
-    search?: string
-    schoolId?: number | string
-    statusId?: number | string
-    modalityId?: number | string
-    year?: number | string
-    page?: number
-    size?: number
-  }): Promise<ExpedientSummaryItem[]> => {
+  list: async (params?: ExpedientSearchParams): Promise<ExpedientSummaryItem[]> => {
     const query = new URLSearchParams()
     if (params?.search) query.append('search', params.search)
     if (params?.schoolId && params.schoolId !== 'all') query.append('schoolId', String(params.schoolId))
@@ -237,8 +252,16 @@ export const expedientsApi = {
     return request<ExpedientDetailData>(path)
   },
 
-  search: (query: string) =>
-    request<ExpedientSummaryItem[]>(`/expedients/search?search=${encodeURIComponent(query)}`),
+  search: (paramsOrQuery: ExpedientSearchParams | string = {}): Promise<BackendExpedientSummary[]> => {
+    if (typeof paramsOrQuery === 'string') {
+      return request<BackendExpedientSummary[]>(`/expedients/search?search=${encodeURIComponent(paramsOrQuery)}`)
+    }
+    const query = new URLSearchParams()
+    Object.entries(paramsOrQuery).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') query.append(key, String(value))
+    })
+    return request<BackendExpedientSummary[]>(`/expedients/search${query.size ? `?${query}` : ''}`)
+  },
 
   create: (data: unknown) =>
     request<{ id?: number; number?: string; summary?: ExpedientSummaryItem }>('/expedients', {

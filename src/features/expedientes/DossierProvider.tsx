@@ -2,15 +2,22 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { mockUser } from '../auth/mock-session'
 import { DossierContext } from './dossier-context'
-import type { SaveResult } from './dossier-context'
-import { readDossiers, sanitizeDossier, statuses, storageKey, today, validateDossier } from './dossier-model'
+import type { SaveResult, SyncStatus } from './dossier-context'
+import { readDossiers, statuses, storageKey, today, validateDossier } from './dossier-model'
 import type { Dossier, DossierInput } from './types'
 import type { AcademicData } from './academic/types'
 import type { DossierStatus } from '../dashboard/types'
 import { validateAcademic } from './academic/academic-model'
 import { reviewImport } from '../administracion/import-model'
 import type { ImportBatch, ImportRow } from '../administracion/import-model'
-import { expedientsApi, isAutomatedTest } from '../../services/api'
+import { expedientsApi, getStoredToken, isAutomatedTest, isBackendSyncEnabled } from '../../services/api'
+import { useAuth } from '../auth/auth-context'
+import { summariesToDossiers } from './backend-mapper'
+
+/** Consulta `/expedients/search` (una sola petición). Lanza si el servidor no responde. */
+async function fetchBackendDossiers() {
+  return summariesToDossiers(await expedientsApi.search())
+}
 
 const schoolIdMap: Record<string, number> = {
   'Administración': 1,
@@ -36,110 +43,35 @@ const statusIdMap: Record<string, number> = {
 export function DossierProvider({ children }: { children: ReactNode }) {
   const [records, setRecords] = useState(readDossiers)
   const [storageWarning, setStorageWarning] = useState(false)
+  const { state: auth } = useAuth()
+  // Solo se consulta con sesión iniciada y un token real; las sesiones de demostración se quedan con datos locales.
+  const canSync = isBackendSyncEnabled() && auth.status === 'authenticated' && getStoredToken() !== null
+  const [fetchStatus, setSyncStatus] = useState<SyncStatus>('loading')
+  const syncStatus: SyncStatus = canSync ? fetchStatus : 'local'
+  const [syncSkipped, setSyncSkipped] = useState(0)
+  const [attempt, setAttempt] = useState(0)
 
+  // Consulta el backend. Sin conexión se conservan los datos locales y se informa.
   useEffect(() => {
-    if (isAutomatedTest()) return
-    let mounted = true
-    async function syncBackend() {
-      try {
-        const list = await expedientsApi.list()
-        if (!mounted || !list || !list.length) return
-        const details = await Promise.all(
-          list.map(async (item) => {
-            try {
-              const res = await expedientsApi.detail(item.number || item.id)
-              const s = res?.summary || item
-              const academic: AcademicData = {
-                resolutions: (res?.resolutions || []).map((r) => ({
-                  id: String(r.id),
-                  number: r.number,
-                  date: r.date || s.startDate,
-                  type: (r.type as 'Asesor' | 'Jurado' | 'Sorteo' | 'Otro') || 'Otro',
-                  description: '',
-                })),
-                advisor: res?.advisor
-                  ? {
-                      teacherId: `DOC-${String(res.advisor.teacherId).padStart(3, '0')}`,
-                      resolutionId: res.advisor.resolutionId ? String(res.advisor.resolutionId) : '',
-                    }
-                  : undefined,
-                jury: res?.jury && res.jury.length
-                  ? {
-                      members: res.jury.map((j) => ({
-                        role: j.role as 'Presidente' | 'Secretario' | 'Vocal' | 'Accesitario',
-                        teacherId: `DOC-${String(j.teacherId).padStart(3, '0')}`,
-                      })),
-                      resolutionId: res.jury[0]?.resolutionId ? String(res.jury[0].resolutionId) : '',
-                    }
-                  : undefined,
-                draws: (res?.draws || []).map((d) => ({
-                  id: String(d.id),
-                  date: d.date || s.startDate,
-                  teacherIds: (d.teachers || []).map((t) => `DOC-${String(t.id).padStart(3, '0')}`),
-                  resolutionId: d.resolutionId ? String(d.resolutionId) : '',
-                })),
-                defense: res?.defense
-                  ? {
-                      date: res.defense.date || '',
-                      result: (res.defense.result as 'Pendiente' | 'Aprobado' | 'Desaprobado') || 'Pendiente',
-                      notes: '',
-                    }
-                  : undefined,
-              }
-              const mapped: Dossier = {
-                id: s.number,
-                graduate: s.graduateName || res?.graduate?.fullName || 'Graduando',
-                studentCode: s.documentNumber || s.studentCode || res?.graduate?.documentNumber || `COD-${s.graduateId}`,
-                school: s.schoolName || res?.graduate?.schoolName || 'Ingeniería de Sistemas',
-                program: s.academicProgram || res?.graduate?.academicProgram || '',
-                degree: 'Título profesional',
-                modality: (s.modalityName as 'Tesis' | 'Artículo de investigación') || 'Tesis',
-                status: (s.statusName as DossierStatus) || 'En trámite',
-                openedAt: s.startDate,
-                updatedAt: s.updatedAt ? s.updatedAt.slice(0, 10) : today(),
-                updatedAtTime: s.updatedAt || new Date().toISOString(),
-                updatedBy: s.updatedByName || s.createdByName || 'Servidor Backend',
-                research: s.researchTitle || res?.research?.title || 'Trabajo de investigación',
-                observations: s.observations || (s.statusName === 'Observado' ? 'Pendiente de subsanación de requisitos reglamentarios.' : ''),
-                defenseAt: s.defenseDate ?? res?.defense?.date ?? undefined,
-                defenseResult: (s.defenseResult as 'Pendiente' | 'Aprobado' | 'Desaprobado') ?? (res?.defense?.result as 'Pendiente' | 'Aprobado' | 'Desaprobado') ?? undefined,
-                academic,
-              }
-              return sanitizeDossier(mapped)
-            } catch {
-              const mapped: Dossier = {
-                id: item.number,
-                graduate: item.graduateName || 'Graduando',
-                studentCode: item.documentNumber || item.studentCode || `COD-${item.graduateId}`,
-                school: item.schoolName || 'Ingeniería de Sistemas',
-                program: item.academicProgram || '',
-                degree: 'Título profesional',
-                modality: (item.modalityName as 'Tesis' | 'Artículo de investigación') || 'Tesis',
-                status: (item.statusName as DossierStatus) || 'En trámite',
-                openedAt: item.startDate,
-                updatedAt: item.updatedAt ? item.updatedAt.slice(0, 10) : today(),
-                updatedAtTime: item.updatedAt || new Date().toISOString(),
-                updatedBy: item.updatedByName || item.createdByName || 'Servidor Backend',
-                research: item.researchTitle || 'Trabajo de investigación',
-                observations: item.observations || (item.statusName === 'Observado' ? 'Pendiente de subsanación de requisitos reglamentarios.' : ''),
-                defenseAt: item.defenseDate ?? undefined,
-                defenseResult: (item.defenseResult as 'Pendiente' | 'Aprobado' | 'Desaprobado') ?? undefined,
-              }
-              return sanitizeDossier(mapped)
-            }
-          })
-        )
-        const valid = details.filter((d): d is Dossier => d !== null)
-        if (valid.length && mounted) {
-          setRecords(valid)
-        }
-      } catch {
-        /* Backend desconectado: mantiene datos locales */
-      }
-    }
-    void syncBackend()
-    return () => { mounted = false }
-  }, [])
+    if (!canSync) return
+    let active = true
+    fetchBackendDossiers()
+      .then(({ records: fetched, skipped }) => {
+        if (!active) return
+        setSyncSkipped(skipped)
+        // Servidor sin ningún expediente: se conservan los datos de demostración.
+        if (!fetched.length && !skipped) { setSyncStatus('local'); return }
+        setRecords(fetched)
+        setSyncStatus('synced')
+      })
+      .catch(() => { if (active) setSyncStatus('offline') })
+    return () => { active = false }
+  }, [attempt, canSync])
+
+  function retrySync() {
+    setSyncStatus('loading')
+    setAttempt((current) => current + 1)
+  }
 
   function persist(next: Dossier[]) {
     try {
@@ -323,9 +255,5 @@ export function DossierProvider({ children }: { children: ReactNode }) {
     return batch
   }
 
-  return (
-    <DossierContext.Provider value={{ records, storageWarning, save, updateStatus, saveAcademic, importRecords }}>
-      {children}
-    </DossierContext.Provider>
-  )
+  return <DossierContext.Provider value={{ records, storageWarning, syncStatus, syncSkipped, retrySync, save, updateStatus, saveAcademic, importRecords }}>{children}</DossierContext.Provider>
 }
