@@ -104,83 +104,200 @@ export const catalogsApi = {
   getTeachers: () => request<Array<{ id: number; documentNumber?: string; fullName: string; email?: string }>>('/catalogs/teachers'),
 }
 
-export const expedientsApi = {
-  list: () => request<Array<{
+export interface ExpedientSummaryItem {
+  id: number
+  number: string
+  startDate: string
+  graduateId: number
+  graduateName?: string
+  documentNumber?: string
+  studentCode?: string | null
+  schoolId?: number
+  schoolName?: string
+  academicProgram?: string
+  modalityId?: number
+  modalityName?: string
+  statusId?: number
+  statusName?: string
+  researchTitle?: string
+  defenseDate?: string | null
+  defenseResult?: string | null
+  updatedAt?: string
+  degree?: string | null
+  observations?: string | null
+  createdByName?: string
+  updatedByName?: string
+  createdById?: number
+  updatedById?: number
+}
+
+export interface ExpedientDetailData {
+  summary: ExpedientSummaryItem
+  resolutions: Array<{
     id: number
     number: string
-    startDate: string
-    graduateId: number
-    modalityId?: number
-    statusId?: number
-    createdById?: number
-    updatedById?: number
-  }>>('/expedients'),
+    date?: string
+    type?: string
+    fileUrl?: string
+  }>
+  advisor?: {
+    id: number
+    teacherId: number
+    teacherName: string
+    resolutionId?: number
+    resolutionNumber?: string
+    assignedAt?: string
+  } | null
+  jury: Array<{
+    id: number
+    teacherId: number
+    teacherName: string
+    role: string
+    resolutionId?: number
+    resolutionNumber?: string
+  }>
+  draws: Array<{
+    id: number
+    date?: string
+    resolutionId?: number
+    resolutionNumber?: string
+    teachers?: Array<{ id: number; fullName: string }>
+  }>
+  defense?: {
+    id: number
+    date?: string
+    result?: string
+  } | null
+  degree?: string | null
+  observations?: string | null
+  graduate?: {
+    id: number
+    fullName: string
+    documentNumber?: string
+    studentCode?: string
+    schoolId?: number
+    schoolName?: string
+    academicProgram?: string
+  }
+  research?: {
+    id: number
+    title: string
+  }
+}
 
-  detail: (id: number | string) => request<{
-    summary: {
-      id: number
-      number: string
-      startDate: string
-      graduateId: number
-      graduateName: string
-      documentNumber?: string
-      schoolId?: number
-      schoolName?: string
-      academicProgram?: string
-      modalityId?: number
-      modalityName?: string
-      statusId?: number
-      statusName?: string
-      researchTitle?: string
-      defenseDate?: string | null
-      defenseResult?: string | null
-      updatedAt?: string
+export interface ExpedientWritePayload {
+  number: string
+  startDate: string
+  degree?: string
+  modalityId?: number
+  statusId?: number
+  observations?: string
+  graduate: {
+    fullName: string
+    documentNumber?: string | null
+    studentCode?: string | null
+    schoolId?: number | null
+    academicProgram?: string | null
+  }
+  research?: {
+    title: string
+  } | null
+}
+
+export const expedientsApi = {
+  list: async (params?: {
+    search?: string
+    schoolId?: number | string
+    statusId?: number | string
+    modalityId?: number | string
+    year?: number | string
+    page?: number
+    size?: number
+  }): Promise<ExpedientSummaryItem[]> => {
+    const query = new URLSearchParams()
+    if (params?.search) query.append('search', params.search)
+    if (params?.schoolId && params.schoolId !== 'all') query.append('schoolId', String(params.schoolId))
+    if (params?.statusId && params.statusId !== 'all') query.append('statusId', String(params.statusId))
+    if (params?.modalityId && params.modalityId !== 'all') query.append('modalityId', String(params.modalityId))
+    if (params?.year && params.year !== 'all') query.append('year', String(params.year))
+    if (params?.page !== undefined) query.append('page', String(params.page))
+    if (params?.size !== undefined) query.append('size', String(params.size))
+    const qs = query.toString() ? `?${query.toString()}` : ''
+    const res = await request<unknown>(`/expedients${qs}`)
+    if (Array.isArray(res)) return res as ExpedientSummaryItem[]
+    if (res && typeof res === 'object' && 'content' in res && Array.isArray((res as { content: unknown[] }).content)) {
+      return (res as { content: ExpedientSummaryItem[] }).content
     }
-    resolutions: Array<{
-      id: number
-      number: string
-      date?: string
-      type?: string
-      fileUrl?: string
-    }>
-    advisor?: {
-      id: number
-      teacherId: number
-      teacherName: string
-      resolutionId?: number
-      resolutionNumber?: string
-      assignedAt?: string
-    } | null
-    jury: Array<{
-      id: number
-      teacherId: number
-      teacherName: string
-      role: string
-      resolutionId?: number
-    }>
-    draws: Array<{
-      id: number
-      date?: string
-      resolutionId?: number
-    }>
-    defense?: {
-      id: number
-      date?: string
-      result?: string
-    } | null
-  }>(`/expedients/${id}/detail`),
+    return []
+  },
 
-  search: (query: string) => request<Array<unknown>>(`/expedients/search?search=${encodeURIComponent(query)}`),
+  detail: (id: number | string): Promise<ExpedientDetailData> => {
+    const isNumeric = typeof id === 'number' || /^\d+$/.test(String(id))
+    const path = isNumeric ? `/expedients/${id}/detail` : `/expedients/${encodeURIComponent(String(id))}`
+    return request<ExpedientDetailData>(path)
+  },
 
-  create: (data: unknown) => request<{ id: number; number: string }>('/expedients', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  }),
+  search: (query: string) =>
+    request<ExpedientSummaryItem[]>(`/expedients/search?search=${encodeURIComponent(query)}`),
 
-  update: (id: number | string, data: unknown) => request<{ id: number }>(`/expedients/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(data),
-  }),
+  create: (data: unknown) =>
+    request<{ id?: number; number?: string; summary?: ExpedientSummaryItem }>('/expedients', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (id: number | string, data: unknown) =>
+    request<{ id?: number; summary?: ExpedientSummaryItem }>(`/expedients/${encodeURIComponent(String(id))}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  updateStatus: (number: string, status: string, observations?: string) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, observations: observations || '' }),
+    }),
+
+  updateAdvisor: (number: string, payload: { teacherId: number; resolutionNumber: string; assignedAt: string }) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/advisor`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  updateJury: (
+    number: string,
+    payload: { resolutionNumber: string; members: Array<{ teacherId: number; role: string }> }
+  ) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/jury`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  createDraw: (
+    number: string,
+    payload: { drawDate: string; resolutionNumber: string; teacherIds: number[] }
+  ) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/draw`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateDefense: (number: string, payload: { defenseDate: string; result: string }) =>
+    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/defense`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  replaceAcademic: (id: number | string, payload: unknown) =>
+    request<ExpedientDetailData>(`/expedients/${id}/academic`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  delete: (number: string) =>
+    request<void>(`/expedients/${encodeURIComponent(number)}`, {
+      method: 'DELETE',
+    }),
 }
 
 export const dashboardApi = {

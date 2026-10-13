@@ -4,9 +4,20 @@ import { Navigate, useLocation } from 'react-router'
 import { brand } from '../../shared/config/brand'
 import { Button } from '../../shared/ui/Button'
 import { useAuth } from './auth-context'
+import type { ComponentType } from 'react'
 import type { LoginScenario } from './mock-session'
 import { GOOGLE_CLIENT_ID, loadGoogleScript } from '../../services/googleAuth'
 import { isAutomatedTest } from '../../services/api'
+
+interface BypassModuleExports {
+  DevBypassButton?: ComponentType<{ disabled?: boolean }>
+  executeDevBypass?: (redirectTo?: string) => void
+  isDevBypassAvailable?: () => boolean
+}
+
+const bypassExports = Object.values(
+  import.meta.glob<BypassModuleExports>('./dev-bypass.*', { eager: true })
+)[0]
 
 const messages = {
   denied: { title: 'Acceso no autorizado', description: 'Esta cuenta de demostración no tiene permiso para acceder al módulo. Selecciona el escenario de acceso autorizado para continuar.' },
@@ -32,6 +43,13 @@ export function LoginPage() {
   const message = state.status === 'denied' || state.status === 'error' || state.status === 'expired' ? messages[state.status] : null
 
   useEffect(() => { document.title = `Acceso institucional | ${brand.acronym}` }, [])
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('bypass') === 'true' && bypassExports?.executeDevBypass && bypassExports.isDevBypassAvailable?.()) {
+      bypassExports.executeDevBypass('/expedientes')
+    }
+  }, [location.search])
 
   useEffect(() => {
     if (!isPrompting) return
@@ -145,6 +163,11 @@ export function LoginPage() {
                 {pending ? <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <LogIn size={18} aria-hidden="true" />}
                 {pending ? 'Iniciando sesión…' : 'Continuar con Google'}
               </Button>
+            )}
+
+            {/* Bypass temporal para desarrollo y pruebas locales (ignorado en git) */}
+            {bypassExports?.DevBypassButton && (
+              <bypassExports.DevBypassButton disabled={isBusy} />
             )}
 
             <p role="status" className="mt-3 text-center text-xs leading-5 text-muted">
