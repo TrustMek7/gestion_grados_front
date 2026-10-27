@@ -10,6 +10,7 @@ import { canManageExpedients } from '../../auth/roles'
 import { useDossiers } from '../dossier-context'
 import type { Dossier } from '../types'
 import { BackendAssignmentSection } from '../academic/BackendAssignmentSection'
+import { BackendDrawSection } from '../academic/BackendDrawSection'
 import { BackendDetailNav } from './BackendDetailNav'
 import { BackendGeneralSection } from './BackendGeneralSection'
 import { BackendSectionPlaceholder } from './BackendSectionPlaceholder'
@@ -62,7 +63,15 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
           onSaved={handleSaved}
         />
       )}
-      {detail && section !== 'general' && section !== 'asignaciones' && section !== 'resoluciones' && <BackendSectionPlaceholder />}
+      {detail && section === 'sorteos' && (
+        <BackendDrawSection
+          backendId={backendId}
+          detail={detail}
+          canManage={canManage}
+          onSaved={handleSaved}
+        />
+      )}
+      {detail && section !== 'general' && section !== 'asignaciones' && section !== 'resoluciones' && section !== 'sorteos' && <BackendSectionPlaceholder />}
     </div>
   )
 }

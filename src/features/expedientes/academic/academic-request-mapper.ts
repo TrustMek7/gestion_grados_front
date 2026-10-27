@@ -89,7 +89,13 @@ function defenseInput(defense: ExpedientDefense | null): AcademicDefenseInput | 
   return { date: defense.date, result: defense.result }
 }
 
-export function academicRequestFromDetail(detail: ExpedientDetail): AcademicRequest {
+export function academicRequestFromDetail(
+  detail: ExpedientDetail,
+  drawOverrides: readonly AcademicDrawInput[] = []
+): AcademicRequest {
+  const overridesById = new Map(
+    drawOverrides.flatMap((draw) => draw.id === null ? [] : [[draw.id, draw] as const])
+  )
   return {
     resolutions: detail.resolutions.map((item) => ({
       id: item.id,
@@ -100,7 +106,11 @@ export function academicRequestFromDetail(detail: ExpedientDetail): AcademicRequ
     })),
     advisor: detail.advisor ? advisorInput(detail.advisor) : null,
     jury: detail.jury.length ? detail.jury.map(juryInput) : null,
-    draws: detail.draws.map(drawInput),
+    draws: detail.draws.map((draw) => {
+      const override = overridesById.get(draw.id)
+      if (override) return override
+      return drawInput(draw)
+    }),
     defense: defenseInput(detail.defense),
   }
 }
@@ -123,5 +133,5 @@ export function withDraws(
   detail: ExpedientDetail,
   draws: AcademicDrawInput[]
 ): AcademicRequest {
-  return { ...academicRequestFromDetail(detail), draws }
+  return { ...academicRequestFromDetail(detail, draws), draws }
 }
