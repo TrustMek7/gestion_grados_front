@@ -55,10 +55,10 @@ interface BackendState {
   resolutions: ResolutionResponse[]
   detail: ExpedientDetail
   nextId: number
-  createMode: 'ok' | 'conflict' | 'malformed'
-  updateMode: 'ok' | 'conflict'
+  createMode: 'ok' | 'conflict' | 'malformed' | 'server' | 'network' | 'wrong-expedient' | 'invalid-id'
+  updateMode: 'ok' | 'conflict' | 'server' | 'network' | 'wrong-id' | 'wrong-expedient'
   deleteMode: 'ok' | 'conflict' | 'network' | 'server' | 'unexpected'
-  detailMode: 'ok' | 'malformed' | 'network' | 'wrong-expedient'
+  detailMode: 'ok' | 'malformed' | 'network' | 'wrong-expedient' | 'slow'
   createBodies: ResolutionRequest[]
   updateBodies: ResolutionRequest[]
   deleteCalls: number
@@ -85,15 +85,15 @@ function createState(overrides: Partial<BackendState> = {}): BackendState {
   }
 }
 
-async function installBackend(page: Page, state: BackendState) {
-  await page.addInitScript(() => {
+async function installBackend(page: Page, state: BackendState, role = 'ADMIN_GT') {
+  await page.addInitScript((userRole) => {
     sessionStorage.setItem('unsa.e2e-backend', '1')
     sessionStorage.setItem('unsa.auth-token', 'token-s9-10-crud')
     sessionStorage.setItem('unsa.mock-session', JSON.stringify({
       expiresAt: Date.now() + 3_600_000,
-      user: { name: 'Admin S9', email: 'admin@unsa.edu.pe', role: 'ADMIN_GT' },
+      user: { name: 'Admin S9', email: 'admin@unsa.edu.pe', role: userRole },
     }))
-  })
+  }, role)
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -107,6 +107,7 @@ async function installBackend(page: Page, state: BackendState) {
         await route.abort('failed')
         return
       }
+      if (state.detailMode === 'slow') await new Promise((resolve) => setTimeout(resolve, 250))
       if (state.detailMode === 'malformed') {
         await route.fulfill({ json: { summary: state.detail.summary, resolutions: [], jury: [] } })
         return
@@ -137,11 +138,27 @@ async function installBackend(page: Page, state: BackendState) {
         })
         return
       }
+      if (state.createMode === 'network') {
+        await route.abort('failed')
+        return
+      }
+      if (state.createMode === 'server') {
+        await route.fulfill({ status: 500, json: { status: 500, error: 'Error', message: 'Fallo de alta', validationErrors: {} } })
+        return
+      }
       if (state.createMode === 'malformed') {
         await route.fulfill({ status: 201, body: '' })
         return
       }
       const created: ResolutionResponse = { ...body, id: state.nextId++ }
+      if (state.createMode === 'wrong-expedient') {
+        await route.fulfill({ status: 201, json: { ...created, expedientId: 99 } })
+        return
+      }
+      if (state.createMode === 'invalid-id') {
+        await route.fulfill({ status: 201, json: { ...created, id: 0 } })
+        return
+      }
       state.resolutions.push(created)
       await route.fulfill({ status: 201, json: created })
       return
@@ -164,7 +181,23 @@ async function installBackend(page: Page, state: BackendState) {
           })
           return
         }
+        if (state.updateMode === 'network') {
+          await route.abort('failed')
+          return
+        }
+        if (state.updateMode === 'server') {
+          await route.fulfill({ status: 500, json: { status: 500, error: 'Error', message: 'Fallo de edición', validationErrors: {} } })
+          return
+        }
         const updated: ResolutionResponse = { ...body, id }
+        if (state.updateMode === 'wrong-id') {
+          await route.fulfill({ json: { ...updated, id: id + 1 } })
+          return
+        }
+        if (state.updateMode === 'wrong-expedient') {
+          await route.fulfill({ json: { ...updated, expedientId: body.expedientId + 1 } })
+          return
+        }
         state.resolutions = state.resolutions.map((item) => item.id === id ? updated : item)
         await route.fulfill({ json: updated })
         return
@@ -220,11 +253,13 @@ async function installBackend(page: Page, state: BackendState) {
   })
 }
 
-async function openResolutions(page: Page, state: BackendState) {
-  await installBackend(page, state)
+async function openResolutions(page: Page, state: BackendState, role = 'ADMIN_GT') {
+  await installBackend(page, state, role)
   await page.goto('/resoluciones')
   await expect(page.getByRole('heading', { name: 'Resoluciones', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Nueva resolución', exact: true })).toBeVisible()
+  if (role === 'ADMIN_GT') {
+    await expect(page.getByRole('button', { name: 'Nueva resolución', exact: true })).toBeVisible()
+  }
 }
 
 async function openCreateForm(page: Page) {
@@ -320,6 +355,16 @@ test('solo ofrece expedientes del servidor en el selector de alta', async ({ pag
   await expect(page.getByRole('button', { name: 'Guardar resolución', exact: true })).toBeDisabled()
 })
 
+test('usuario autenticado sin permiso no ve controles para administrar resoluciones', async ({ page }) => {
+  const state = createState()
+  await openResolutions(page, state, 'DOCENTE')
+
+  await expect(page.getByRole('button', { name: 'Nueva resolución', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Editar resolución RES-2026-010', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Eliminar resolución RES-2026-010', exact: true })).toHaveCount(0)
+  await expect(page.locator('thead')).not.toContainText('Acciones')
+})
+
 test('muestra conflictos y respuestas inesperadas al crear sin agregar filas', async ({ page }) => {
   const state = createState({ resolutions: [], createMode: 'conflict' })
   await openResolutions(page, state)
@@ -339,6 +384,127 @@ test('muestra conflictos y respuestas inesperadas al crear sin agregar filas', a
   expect(state.academicCalls).toBe(0)
 })
 
+test('descarta respuestas de alta con expediente discordante o ID inválido', async ({ page }) => {
+  const state = createState({ resolutions: [] })
+  await openResolutions(page, state)
+  await openCreateForm(page)
+  await fillCreateForm(page, {
+    number: 'RES-2026-021',
+    date: '2026-10-03',
+    type: 'Acuerdo especial',
+    fileUrl: 'https://example.test/acuerdo.pdf',
+  })
+
+  for (const mode of ['wrong-expedient', 'invalid-id'] as const) {
+    state.createMode = mode
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('no corresponde a la operación')
+    await expect(page.getByText(/registrada correctamente/)).toHaveCount(0)
+    await expect(page.locator('tbody tr')).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Número de resolución' })).toHaveValue('RES-2026-021')
+  }
+
+  expect(state.createBodies).toHaveLength(2)
+  expect(state.academicCalls).toBe(0)
+})
+
+test('descarta respuestas de edición con ID o expediente discordante', async ({ page }) => {
+  const state = createState()
+  await openResolutions(page, state)
+  await page.getByRole('button', { name: 'Editar resolución RES-2026-010', exact: true }).click()
+
+  for (const [mode, suffix] of [['wrong-id', 'A'], ['wrong-expedient', 'B']] as const) {
+    state.updateMode = mode
+    const attemptedNumber = `RES-2026-010-${suffix}`
+    await page.getByRole('textbox', { name: 'Número de resolución' }).fill(attemptedNumber)
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('no corresponde a la operación')
+    await expect(page.getByText(/actualizada correctamente/)).toHaveCount(0)
+    await expect(page.locator('tbody tr')).toHaveCount(1)
+    await expect(page.locator('tbody tr')).toContainText('RES-2026-010')
+    await expect(page.locator('tbody tr')).not.toContainText(attemptedNumber)
+    await expect(page.getByRole('textbox', { name: 'Número de resolución' })).toHaveValue(attemptedNumber)
+  }
+
+  expect(state.updateBodies).toHaveLength(2)
+  expect(state.updateBodies.every((body) => body.expedientId === resolution.expedientId)).toBe(true)
+  expect(state.academicCalls).toBe(0)
+})
+
+test('conserva los campos y la lista ante errores de alta 500 y red', async ({ page }) => {
+  const state = createState({ resolutions: [] })
+  await openResolutions(page, state)
+  await openCreateForm(page)
+  await fillCreateForm(page, {
+    number: 'RES-2026-022',
+    date: '2026-10-04',
+    type: 'Acuerdo especial',
+    fileUrl: 'https://example.test/acuerdo.pdf',
+  })
+
+  for (const [mode, expectedError] of [
+    ['server', 'El servidor no pudo guardar la resolución'],
+    ['network', 'No se pudo conectar con el servidor'],
+  ] as const) {
+    state.createMode = mode
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText(expectedError)
+    await expect(page.getByRole('textbox', { name: 'Número de resolución' })).toHaveValue('RES-2026-022')
+    await expect(page.getByLabel('Fecha de resolución (opcional)', { exact: true })).toHaveValue('2026-10-04')
+    await expect(page.getByLabel('Tipo de resolución', { exact: true })).toHaveValue('Acuerdo especial')
+    await expect(page.getByLabel('URL del documento', { exact: true })).toHaveValue('https://example.test/acuerdo.pdf')
+    await expect(page.locator('tbody tr')).toHaveCount(0)
+    await expect(page.getByText(/registrada correctamente/)).toHaveCount(0)
+  }
+
+  expect(state.createBodies).toHaveLength(2)
+  expect(state.academicCalls).toBe(0)
+})
+
+test('conserva los campos y la lista ante errores de edición 500 y red', async ({ page }) => {
+  const state = createState()
+  await openResolutions(page, state)
+  await page.getByRole('button', { name: 'Editar resolución RES-2026-010', exact: true }).click()
+
+  for (const [mode, expectedError] of [
+    ['server', 'El servidor no pudo guardar la resolución'],
+    ['network', 'No se pudo conectar con el servidor'],
+  ] as const) {
+    state.updateMode = mode
+    const attemptedNumber = mode === 'server' ? 'RES-2026-010-C' : 'RES-2026-010-D'
+    await page.getByRole('textbox', { name: 'Número de resolución' }).fill(attemptedNumber)
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText(expectedError)
+    await expect(page.getByRole('textbox', { name: 'Número de resolución' })).toHaveValue(attemptedNumber)
+    await expect(page.getByLabel('Fecha de resolución (opcional)', { exact: true })).toHaveValue('2026-03-02')
+    await expect(page.getByLabel('Tipo de resolución', { exact: true })).toHaveValue('Asesor')
+    await expect(page.getByLabel('URL del documento', { exact: true })).toHaveValue('https://example.test/res-010.pdf')
+    await expect(page.locator('tbody tr')).toHaveCount(1)
+    await expect(page.locator('tbody tr')).toContainText('RES-2026-010')
+    await expect(page.locator('tbody tr')).not.toContainText(attemptedNumber)
+    await expect(page.getByText(/actualizada correctamente/)).toHaveCount(0)
+  }
+
+  expect(state.updateBodies).toHaveLength(2)
+  expect(state.academicCalls).toBe(0)
+})
+
+test('al corregir un campo limpia su error y conserva los errores de otros campos', async ({ page }) => {
+  const state = createState({ resolutions: [] })
+  await openResolutions(page, state)
+  await openCreateForm(page)
+  await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
+
+  await expect(page.getByText('Ingresa el número de resolución.')).toBeVisible()
+  await expect(page.getByText('Selecciona un expediente del servidor.')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Número de resolución' }).fill('RES-2026-023')
+  await expect(page.getByText('Ingresa el número de resolución.')).toHaveCount(0)
+  await expect(page.getByText('Selecciona un expediente del servidor.')).toBeVisible()
+  await page.getByLabel('Expediente', { exact: true }).selectOption('1')
+  await expect(page.getByText('Selecciona un expediente del servidor.')).toHaveCount(0)
+  expect(state.createBodies).toHaveLength(0)
+})
+
 test('elimina con confirmación y quita la fila solo después del 204', async ({ page }) => {
   const state = createState()
   await openResolutions(page, state)
@@ -350,9 +516,44 @@ test('elimina con confirmación y quita la fila solo después del 204', async ({
   await expect(page.getByText('Resolución RES-2026-010 eliminada correctamente.')).toBeVisible()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('tbody tr')).toHaveCount(0)
+  await expect(page.locator('#main-content')).toBeFocused()
   expect(state.deleteCalls).toBe(1)
   expect(state.detailCalls).toBeGreaterThanOrEqual(1)
   expect(state.academicCalls).toBe(0)
+})
+
+test('el diálogo atrapa Tab, restaura foco y no cierra con Escape mientras elimina', async ({ page }) => {
+  const state = createState()
+  await openResolutions(page, state)
+  const opener = page.getByRole('button', { name: 'Eliminar resolución RES-2026-010', exact: true })
+
+  let dialog = await openDeleteDialog(page)
+  const cancel = dialog.getByRole('button', { name: 'Cancelar', exact: true })
+  const confirm = dialog.getByRole('button', { name: 'Confirmar eliminación', exact: true })
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(confirm).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+
+  dialog = await openDeleteDialog(page)
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+
+  state.detailMode = 'slow'
+  dialog = await openDeleteDialog(page)
+  await dialog.getByRole('button', { name: 'Confirmar eliminación', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Eliminando…', exact: true })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Eliminando…', exact: true })).toBeDisabled()
+  await expect(page.getByText('Resolución RES-2026-010 eliminada correctamente.')).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('#main-content')).toBeFocused()
 })
 
 test('bloquea la eliminación si la resolución está vinculada a asesor, jurado o sorteo', async ({ page }) => {

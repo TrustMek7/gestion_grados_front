@@ -32,6 +32,7 @@ export function ResolutionsPage() {
   const [editing, setEditing] = useState<ResolutionResponse>()
   const [deleting, setDeleting] = useState<ResolutionListItem>()
   const [success, setSuccess] = useState('')
+  const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement | null>(null)
   const items = resolutionListItems(filterResolutions(resolutions, search), records)
   const unresolved = items.filter((item) => item.expedientNumber === null).length
   const canManage = auth.status === 'authenticated' && canManageExpedients(auth.user?.role)
@@ -53,6 +54,7 @@ export function ResolutionsPage() {
   }
 
   function startDelete(item: ResolutionListItem) {
+    setDeleteTrigger(document.activeElement instanceof HTMLElement ? document.activeElement : null)
     setCreating(false)
     setEditing(undefined)
     setDeleting(item)
@@ -176,6 +178,7 @@ export function ResolutionsPage() {
         <ResolutionDeleteDialog
           resolution={deleting.resolution}
           expedientLabel={deleting.expedientNumber ?? `Expediente #${deleting.resolution.expedientId}`}
+          restoreFocusTarget={deleteTrigger}
           onCancel={() => setDeleting(undefined)}
           onDeleted={deleted}
         />

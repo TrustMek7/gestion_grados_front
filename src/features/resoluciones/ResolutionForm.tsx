@@ -40,10 +40,21 @@ export function ResolutionForm({
   const [fileUrl, setFileUrl] = useState(initialValues?.fileUrl ?? '')
   const [localErrors, setLocalErrors] = useState<ResolutionFormErrors>({})
   const typeListId = useId()
-  const { save, saving, error, fieldErrors } = useResolutionSave()
+  const { save, saving, error, fieldErrors, clearError, clearFieldError } = useResolutionSave()
   const errors = { ...fieldErrors, ...localErrors }
   const noExpedients = !initial && expedients.length === 0
   const summaryError = error || (Object.keys(localErrors).length ? 'Revisa los campos marcados.' : '')
+
+  function clearCorrectedField(field: keyof ResolutionFormErrors) {
+    setLocalErrors((current) => {
+      if (!current[field]) return current
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
+    clearFieldError(field)
+    clearError()
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -73,7 +84,10 @@ export function ResolutionForm({
             <SelectField
               label="Expediente"
               value={expedientId}
-              onChange={(event) => setExpedientId(event.target.value)}
+              onChange={(event) => {
+                setExpedientId(event.target.value)
+                clearCorrectedField('expedientId')
+              }}
               error={errors.expedientId}
               disabled={noExpedients}
               required
@@ -89,7 +103,10 @@ export function ResolutionForm({
             required
             maxLength={100}
             value={number}
-            onChange={(event) => setNumber(event.target.value)}
+            onChange={(event) => {
+              setNumber(event.target.value)
+              clearCorrectedField('number')
+            }}
             error={errors.number}
             autoFocus
           />
@@ -97,7 +114,10 @@ export function ResolutionForm({
             label="Fecha de resolución (opcional)"
             type="date"
             value={date}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => {
+              setDate(event.target.value)
+              clearCorrectedField('date')
+            }}
             error={errors.date}
           />
           <div>
@@ -106,7 +126,10 @@ export function ResolutionForm({
               list={typeListId}
               maxLength={50}
               value={type}
-              onChange={(event) => setType(event.target.value)}
+              onChange={(event) => {
+                setType(event.target.value)
+                clearCorrectedField('type')
+              }}
               error={errors.type}
               placeholder="Asesor, Jurado u otro tipo"
             />
@@ -119,7 +142,10 @@ export function ResolutionForm({
               label="URL del documento"
               type="url"
               value={fileUrl}
-              onChange={(event) => setFileUrl(event.target.value)}
+              onChange={(event) => {
+                setFileUrl(event.target.value)
+                clearCorrectedField('fileUrl')
+              }}
               error={errors.fileUrl}
               placeholder="https://example.com/documento.pdf"
             />
