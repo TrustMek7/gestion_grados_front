@@ -4,19 +4,27 @@ import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { useExpedientDetail } from '../hooks/use-expedient-detail'
+import type { ExpedientDetail } from '../api/api-types'
+import { useDossiers } from '../dossier-context'
 import type { Dossier } from '../types'
+import { BackendAssignmentSection } from '../academic/BackendAssignmentSection'
 import { BackendDetailNav } from './BackendDetailNav'
 import { BackendGeneralSection } from './BackendGeneralSection'
 import { BackendSectionPlaceholder } from './BackendSectionPlaceholder'
 import { isBackendSection } from './backend-sections'
 
 export function BackendDossierDetail({ backendId, record }: { backendId: number; record: Dossier }) {
-  const { detail, loading, error, reload } = useExpedientDetail(backendId)
+  const { detail, loading, error, reload, setDetail } = useExpedientDetail(backendId)
+  const { retrySync } = useDossiers()
   const [params] = useSearchParams()
   const { state } = useLocation()
   const requestedSection = params.get('seccion')
   const section = isBackendSection(requestedSection) ? requestedSection : 'general'
   const listSearch = (state as { listSearch?: string } | null)?.listSearch ?? ''
+  const handleSaved = (saved: ExpedientDetail) => {
+    setDetail(saved)
+    retrySync()
+  }
 
   return (
     <div className="space-y-6">
@@ -38,7 +46,10 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
         </Card>
       )}
       {detail && section === 'general' && <BackendGeneralSection summary={detail.summary} />}
-      {detail && section !== 'general' && <BackendSectionPlaceholder />}
+      {detail && section === 'asignaciones' && (
+        <BackendAssignmentSection backendId={backendId} detail={detail} onSaved={handleSaved} />
+      )}
+      {detail && section !== 'general' && section !== 'asignaciones' && <BackendSectionPlaceholder />}
     </div>
   )
 }
