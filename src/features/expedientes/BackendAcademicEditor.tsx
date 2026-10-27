@@ -70,7 +70,7 @@ function TeacherSelect({ label, value, teachers, onChange }: {
   onChange: (value: number | '') => void
 }) {
   return <Field label={label}>
-    <select className={inputClass} value={value} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : '')}>
+    <select className={inputClass} required value={value} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : '')}>
       <option value="">Selecciona un docente</option>
       {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
     </select>
@@ -137,6 +137,22 @@ export function BackendAcademicEditor({ expedientId, detail, onSaved }: {
     }))
   }
 
+  function removeResolution(clientId: string) {
+    setData((current) => ({
+      ...current,
+      resolutions: current.resolutions.filter((item) => item.clientId !== clientId),
+      advisor: current.advisor?.resolutionClientId === clientId
+        ? { ...current.advisor, resolutionClientId: null }
+        : current.advisor,
+      jury: current.jury?.map((item) => item.resolutionClientId === clientId
+        ? { ...item, resolutionClientId: null }
+        : item) ?? null,
+      draws: current.draws.map((item) => item.resolutionClientId === clientId
+        ? { ...item, resolutionClientId: null }
+        : item),
+    }))
+  }
+
   function updateAdvisor(patch: Partial<NonNullable<BackendAcademicRequest['advisor']>>) {
     setData((current) => ({
       ...current,
@@ -194,7 +210,7 @@ export function BackendAcademicEditor({ expedientId, detail, onSaved }: {
         <Field label="Número"><input className={inputClass} required maxLength={100} value={resolution.number} onChange={(event) => updateResolution(index, { number: event.target.value })} /></Field>
         <Field label="Fecha"><input className={inputClass} type="date" value={resolution.date ?? ''} onChange={(event) => updateResolution(index, { date: event.target.value || null })} /></Field>
         <Field label="Tipo"><input className={inputClass} maxLength={50} value={resolution.type ?? ''} onChange={(event) => updateResolution(index, { type: event.target.value || null })} /></Field>
-        <div className="flex items-end justify-between gap-3"><p className="break-all text-xs text-muted">{resolution.fileUrl || 'Sin archivo asociado'}</p><Button type="button" variant="ghost" aria-label={`Quitar resolución ${resolution.number || index + 1}`} onClick={() => setData((current) => ({ ...current, resolutions: current.resolutions.filter((_, itemIndex) => itemIndex !== index) }))}><Trash2 size={16} aria-hidden="true" />Quitar</Button></div>
+        <div className="flex items-end justify-between gap-3"><p className="break-all text-xs text-muted">{(resolution.id ? detail.resolutions.find((item) => item.id === resolution.id)?.fileUrl : null) || 'Sin archivo asociado'}</p><Button type="button" variant="ghost" aria-label={`Quitar resolución ${resolution.number || index + 1}`} onClick={() => removeResolution(resolution.clientId)}><Trash2 size={16} aria-hidden="true" />Quitar</Button></div>
       </div>)}
       {!data.resolutions.length && <p className="text-sm text-muted">No hay resoluciones. Puedes agregarlas aquí.</p>}
     </Card>
@@ -253,10 +269,6 @@ export function BackendStatusEditor({ expedientId, statusId, statuses, onSaved }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-
-  useEffect(() => {
-    setSelectedId(statusId ? String(statusId) : '')
-  }, [statusId])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

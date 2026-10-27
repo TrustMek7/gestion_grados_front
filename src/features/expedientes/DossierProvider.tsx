@@ -28,7 +28,9 @@ export function DossierProvider({ children }: { children: ReactNode }) {
   const canSync = isBackendSyncEnabled() && auth.status === 'authenticated' && getStoredToken() !== null
   const [fetchStatus, setSyncStatus] = useState<SyncStatus>('loading')
   const syncStatus: SyncStatus = canSync ? fetchStatus : 'local'
-  const records = syncStatus === 'synced' ? backendRecords ?? demoRecords : demoRecords
+  const records = canSync && backendRecords !== null
+    ? backendRecords
+    : syncStatus === 'synced' ? backendRecords ?? demoRecords : demoRecords
   const [syncSkipped, setSyncSkipped] = useState(0)
   const [attempt, setAttempt] = useState(0)
 
