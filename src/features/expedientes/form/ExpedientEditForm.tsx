@@ -25,6 +25,7 @@ import { ExpedientDataSection } from './ExpedientDataSection'
 import { GraduateSection } from './GraduateSection'
 import type { ExpedientDraft } from './form-types'
 import type { ExpedientCreationState } from './ExpedientForm'
+import { useDossiers } from '../dossier-context'
 
 interface EditSnapshot {
   expedient: ExpedientResponse
@@ -59,6 +60,7 @@ function sameValues<T>(left: T, right: T): boolean {
 }
 
 export function ExpedientEditForm({ id, creationNotice }: { id: number; creationNotice?: ExpedientCreationState }) {
+  const { retrySync } = useDossiers()
   const errorSummary = useRef<HTMLDivElement>(null)
   const [snapshot, setSnapshot] = useState<EditSnapshot | null>(null)
   const [draft, setDraft] = useState<ExpedientDraft | null>(null)
@@ -225,6 +227,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
           saved.push(operation.label)
           setSnapshot(currentSnapshot)
         } catch (error) {
+          if (saved.length) retrySync()
           if (error instanceof ApiError) setErrors(mapApiErrorToFormErrors(error).fieldErrors)
           const pending = operations.slice(index).map((item) => item.label)
           const savedText = saved.length ? `${saved.length > 1 ? 'Se guardaron' : 'Se guardó'} ${saved.join(', ')}. ` : 'No se guardaron cambios. '
@@ -237,6 +240,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
       setSnapshot(currentSnapshot)
       setDraft(draftFromSnapshot(currentSnapshot))
       setSuccessMessage('Cambios guardados correctamente.')
+      retrySync()
     } finally {
       setSubmitting(false)
     }

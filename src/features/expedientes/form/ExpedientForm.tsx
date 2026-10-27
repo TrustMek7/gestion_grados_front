@@ -19,6 +19,7 @@ import { useCatalogs } from '../hooks/use-catalogs'
 import { mapApiErrorToFormErrors, validateExpedientForm } from '../form-validation'
 import type { FormFieldErrors } from '../form-validation'
 import { today } from '../dossier-model'
+import { useDossiers } from '../dossier-context'
 import { ExpedientDataSection } from './ExpedientDataSection'
 import { GraduateSection } from './GraduateSection'
 import type { ExpedientDraft } from './form-types'
@@ -59,6 +60,7 @@ function requestErrorMessage(error: unknown): string {
 
 export function ExpedientForm() {
   const navigate = useNavigate()
+  const { retrySync } = useDossiers()
   const errorSummary = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState(initialDraft)
   const [errors, setErrors] = useState<FormFieldErrors>({})
@@ -159,7 +161,6 @@ export function ExpedientForm() {
         }
         throw error
       }
-
       const completionState: ExpedientCreationState = {
         saved: true,
         expedientId: createdExpedient.id,
@@ -170,6 +171,7 @@ export function ExpedientForm() {
         try {
           await createResearchWork(mapFormToResearchWorkRequest(draft.researchTitle, createdExpedient.id, modalityName))
         } catch (error) {
+          retrySync()
           navigate(`/expedientes/${createdExpedient.id}/editar`, { replace: true, state: {
             ...completionState,
             pendingResearchWork: { title: draft.researchTitle.trim(), modalityName },
@@ -179,6 +181,7 @@ export function ExpedientForm() {
         }
       }
 
+      retrySync()
       navigate(`/expedientes/${createdExpedient.id}/editar`, { replace: true, state: completionState })
     } catch (error) {
       showApiError(error)

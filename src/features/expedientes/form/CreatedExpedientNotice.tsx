@@ -9,9 +9,11 @@ import { createResearchWork } from '../api/research-works-service'
 import { mapFormToResearchWorkRequest } from '../api/expedient-mappers'
 import { mapApiErrorToFormErrors } from '../form-validation'
 import type { ExpedientCreationState } from './ExpedientForm'
+import { useDossiers } from '../dossier-context'
 
 export function CreatedExpedientNotice({ result }: { result: ExpedientCreationState }) {
   const navigate = useNavigate()
+  const { retrySync } = useDossiers()
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState('')
 
@@ -25,6 +27,7 @@ export function CreatedExpedientNotice({ result }: { result: ExpedientCreationSt
         result.expedientId,
         result.pendingResearchWork.modalityName
       ))
+      retrySync()
       navigate(`/expedientes/${result.expedientId}/editar`, {
         replace: true,
         state: { saved: true, expedientId: result.expedientId, number: result.number },
