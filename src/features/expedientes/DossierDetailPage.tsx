@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock, FolderSearch, Pencil } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { AssignmentPanel } from './academic/AssignmentPanel'
+import { BackendDossierDetail } from './BackendDossierDetail'
 import { ResolutionPanel } from './academic/ResolutionPanel'
 import { DrawPanel } from './academic/DrawPanel'
 import { DefensePanel } from './academic/DefensePanel'
@@ -26,13 +27,14 @@ export function MissingDossier() {
 
 export function DossierDetailPage() {
   const { id } = useParams()
-  const { records, storageWarning, updateStatus } = useDossiers()
+  const { records, demoRecords, storageWarning, updateStatus } = useDossiers()
   const { state } = useLocation()
   const [params] = useSearchParams()
   const [changingStatus, setChangingStatus] = useState(false)
   const [statusFeedback, setStatusFeedback] = useState<{ error?: string; success?: string }>({})
 
-  const record = records.find((item) => item.id === id)
+  const record = records.find((item) => item.id === id || String(item.backendId) === id)
+    ?? demoRecords.find((item) => item.id === id)
   const [targetStatus, setTargetStatus] = useState<DossierStatus>(() => record?.status ?? 'Registrado')
   const [targetObservations, setTargetObservations] = useState(() => record?.observations ?? '')
 
@@ -40,6 +42,11 @@ export function DossierDetailPage() {
   const section = sections.some(([key]) => key === params.get('seccion')) ? params.get('seccion') : 'general'
 
   if (!record) return <MissingDossier />
+  if (record.backendId !== undefined) {
+    const listSearch = typeof state === 'object' && state !== null && 'listSearch' in state
+      && typeof state.listSearch === 'string' ? state.listSearch : ''
+    return <BackendDossierDetail key={record.backendId} backendId={record.backendId} record={record} listSearch={listSearch} />
+  }
 
   function handleUpdateStatus(e: FormEvent) {
     e.preventDefault()

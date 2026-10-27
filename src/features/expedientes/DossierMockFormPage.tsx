@@ -14,13 +14,13 @@ import type { Dossier, DossierInput } from './types'
 
 export function DossierMockFormPage() {
   const { id } = useParams()
-  const { records } = useDossiers()
+  const { demoRecords: records } = useDossiers()
   const record = records.find((item) => item.id === id)
   if (id && !record) return <MissingDossier />
   return <DossierForm key={id ?? 'new'} record={record} />
 }
 function DossierForm({ record }: { record?: Dossier }) {
-  const { records, save } = useDossiers()
+  const { demoRecords: records, save } = useDossiers()
   const navigate = useNavigate()
   const errorSummary = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<DossierInput>(() => record ? {

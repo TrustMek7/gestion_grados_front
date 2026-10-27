@@ -9,6 +9,7 @@ export type SyncStatus = 'local' | 'loading' | 'synced' | 'offline'
 export type SaveResult = { ok: true; id: string } | { ok: false; message: string }
 export const DossierContext = createContext<{
   records: Dossier[]
+  demoRecords: Dossier[]
   storageWarning: boolean
   syncStatus: SyncStatus
   /** Expedientes del servidor que no se muestran por no poder representarse en el front. */

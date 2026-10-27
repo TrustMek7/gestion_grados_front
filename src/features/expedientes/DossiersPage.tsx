@@ -24,6 +24,10 @@ const columns: { label: string; sort?: SortKey }[] = [
   { label: 'Acciones' },
 ]
 
+function dossierRouteId(record: { id: string; backendId?: number }) {
+  return String(record.backendId ?? record.id)
+}
+
 export function DossiersPage() {
   const { records, storageWarning, syncStatus, syncSkipped, retrySync } = useDossiers()
   const [params, setParams] = useSearchParams()
@@ -111,13 +115,13 @@ export function DossiersPage() {
           </th>
         })}</tr></thead><tbody className="divide-y divide-outline">
           {view.rows.map((record) => <tr key={record.id} className="hover:bg-canvas">
-            <th scope="row" className="px-5 py-4 text-xs font-semibold text-brand"><Link to={`/expedientes/${encodeURIComponent(record.id)}`} state={{ listSearch }} className="whitespace-nowrap hover:underline">{record.id}</Link></th>
+            <th scope="row" className="px-5 py-4 text-xs font-semibold text-brand"><Link to={`/expedientes/${encodeURIComponent(dossierRouteId(record))}`} state={{ listSearch }} className="whitespace-nowrap hover:underline">{record.id}</Link></th>
             <td className="px-5 py-4"><span className="block font-medium">{record.graduate}</span><span className="mt-1 block text-xs text-muted">{record.studentCode}</span><span className="mt-1 block max-w-64 truncate text-xs text-muted" title={record.research}>{record.research}</span></td>
             <td className="px-5 py-4"><span className="block text-xs">{record.school}</span><span className="mt-1 block text-xs text-muted">{record.modality}</span></td>
             <td className="px-5 py-4"><Badge tone={statusTone[record.status]}>{record.status}</Badge>{record.status === 'Observado' && record.observations && <p className="mt-1 max-w-44 truncate text-[11px] text-danger" title={record.observations}>Obs: {record.observations}</p>}</td>
             <td className="whitespace-nowrap px-5 py-4 text-xs">{record.defenseAt ? <><span className="block">{formatDate(record.defenseAt)}</span><span className="mt-1 block text-muted">{record.defenseResult ?? 'Pendiente'}</span></> : <span className="text-muted">Sin programar</span>}</td>
             <td className="whitespace-nowrap px-5 py-4 text-xs text-muted">{formatDate(record.updatedAt)}<span className="mt-1 block max-w-40 truncate" title={record.updatedBy}>{record.updatedBy}</span></td>
-            <td className="px-5 py-4"><Link to={`/expedientes/${encodeURIComponent(record.id)}`} state={{ listSearch }} aria-label={`Ver expediente ${record.id}`} className="inline-flex size-11 items-center justify-center rounded-lg text-brand hover:bg-brand-soft"><Eye size={18} aria-hidden="true" /></Link></td>
+            <td className="px-5 py-4"><Link to={`/expedientes/${encodeURIComponent(dossierRouteId(record))}`} state={{ listSearch }} aria-label={`Ver expediente ${record.id}`} className="inline-flex size-11 items-center justify-center rounded-lg text-brand hover:bg-brand-soft"><Eye size={18} aria-hidden="true" /></Link></td>
           </tr>)}
         </tbody></table></div> : <div className="border-y border-outline bg-canvas px-6 py-12 text-center"><h3 className="font-semibold">No se encontraron expedientes</h3><p className="mt-2 text-sm text-muted">Cambia la búsqueda o limpia los filtros.</p></div>}
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">

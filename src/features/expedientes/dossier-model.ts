@@ -109,7 +109,8 @@ function isDossier(value: unknown): value is Dossier {
       || !['total', 'accepted', 'rejected', 'observed'].every((key) => typeof batch[key] === 'number' && Number.isInteger(batch[key]) && (batch[key] as number) >= 0)) return false
   }
   return statuses.some((status) => status === record.status)
-    && degrees.some((degree) => degree === record.degree)
+    && (degrees.some((degree) => degree === record.degree)
+      || (record.degree === 'No informado' && Number.isSafeInteger(record.backendId)))
     && modalities.some((modality) => modality === record.modality)
     && schools.includes(record.school as string)
     && validDate(record.openedAt as string) && validDate(record.updatedAt as string)
@@ -132,7 +133,7 @@ export function validateDossier(input: DossierInput, records: Dossier[], previou
   if (input.observations && input.observations.length > 500) errors.observations = 'Las observaciones no pueden superar los 500 caracteres.'
   if (!validDate(input.openedAt) || input.openedAt > today()) errors.openedAt = 'Ingresa una fecha válida que no sea posterior a hoy.'
   if (!input.research.trim() || input.research.length > 300) errors.research = 'Ingresa el título del trabajo (máximo 300 caracteres).'
-  if (!degrees.includes(input.degree)) errors.degree = 'Selecciona un grado.'
+  if (input.degree === 'No informado' || !degrees.includes(input.degree)) errors.degree = 'Selecciona un grado.'
   if (!modalities.includes(input.modality)) errors.modality = 'Selecciona una modalidad.'
   if (!statuses.includes(input.status)) errors.status = 'Selecciona un estado.'
   const previous = records.find((record) => record.id === previousId)
