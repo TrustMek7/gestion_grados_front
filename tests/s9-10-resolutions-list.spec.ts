@@ -107,7 +107,6 @@ test('lista resoluciones por fecha e ID descendente y resuelve el expediente por
   await expect(rows.nth(1).getByRole('link', { name: 'EXP-2026-001', exact: true })).toBeVisible()
   await expect(rows.nth(2).getByRole('link', { name: 'Expediente #99', exact: true })).toBeVisible()
   await expect(page.getByText(/1 resolución muestra el ID del expediente/)).toBeVisible()
-  await expect(page.getByRole('button', { name: /crear|nueva|editar|eliminar/i })).toHaveCount(0)
 })
 
 test('busca por número en el cliente y muestra vacío sin resultados', async ({ page }) => {

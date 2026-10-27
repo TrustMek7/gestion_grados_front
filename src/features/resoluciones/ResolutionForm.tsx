@@ -1,0 +1,139 @@
+import { useId, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Save } from 'lucide-react'
+import { Button } from '../../shared/ui/Button'
+import { Card } from '../../shared/ui/Card'
+import { InputField } from '../../shared/ui/InputField'
+import { SelectField } from '../../shared/ui/SelectField'
+import { resolutionFormFromResponse } from './api/resolution-mappers'
+import type { ResolutionResponse } from './api/resolution-types'
+import {
+  resolutionTypeSuggestions,
+  validateResolutionForm,
+} from './resolution-form-model'
+import type {
+  ResolutionExpedientOption,
+  ResolutionFormErrors,
+} from './resolution-form-model'
+import { useResolutionSave } from './hooks/use-resolution-save'
+
+interface ResolutionFormProps {
+  initial?: ResolutionResponse
+  expedients: ResolutionExpedientOption[]
+  expedientLabel: string
+  onCancel: () => void
+  onSaved: (resolution: ResolutionResponse, created: boolean) => void
+}
+
+export function ResolutionForm({
+  initial,
+  expedients,
+  expedientLabel,
+  onCancel,
+  onSaved,
+}: ResolutionFormProps) {
+  const initialValues = initial ? resolutionFormFromResponse(initial) : null
+  const [expedientId, setExpedientId] = useState('')
+  const [number, setNumber] = useState(initialValues?.number ?? '')
+  const [date, setDate] = useState(initialValues?.date ?? '')
+  const [type, setType] = useState(initialValues?.type ?? '')
+  const [fileUrl, setFileUrl] = useState(initialValues?.fileUrl ?? '')
+  const [localErrors, setLocalErrors] = useState<ResolutionFormErrors>({})
+  const typeListId = useId()
+  const { save, saving, error, fieldErrors } = useResolutionSave()
+  const errors = { ...fieldErrors, ...localErrors }
+  const noExpedients = !initial && expedients.length === 0
+  const summaryError = error || (Object.keys(localErrors).length ? 'Revisa los campos marcados.' : '')
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const selectedExpedientId = initial?.expedientId ?? Number(expedientId)
+    const values = { number, date, type, fileUrl }
+    const nextErrors = validateResolutionForm(values, selectedExpedientId)
+    setLocalErrors(nextErrors)
+    if (Object.keys(nextErrors).length) return
+    const saved = await save(initial ?? null, selectedExpedientId, values)
+    if (saved) onSaved(saved, initial === undefined)
+  }
+
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="text-lg font-semibold">{initial ? 'Editar resolución' : 'Registrar resolución'}</h2>
+      {noExpedients && (
+        <p role="status" className="mt-3 rounded-lg bg-warning-soft p-4 text-sm text-warning">
+          No hay expedientes del servidor disponibles para registrar resoluciones.
+        </p>
+      )}
+      <form noValidate onSubmit={submit} aria-busy={saving} className="mt-5 space-y-5">
+        {summaryError && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{summaryError}</p>}
+        <div className="grid gap-5 sm:grid-cols-2">
+          {initial ? (
+            <InputField label="Expediente" value={expedientLabel} readOnly disabled />
+          ) : (
+            <SelectField
+              label="Expediente"
+              value={expedientId}
+              onChange={(event) => setExpedientId(event.target.value)}
+              error={errors.expedientId}
+              disabled={noExpedients}
+              required
+            >
+              <option value="">Selecciona un expediente</option>
+              {expedients.map((option) => (
+                <option key={option.id} value={option.id}>{option.number}</option>
+              ))}
+            </SelectField>
+          )}
+          <InputField
+            label="Número de resolución"
+            required
+            maxLength={100}
+            value={number}
+            onChange={(event) => setNumber(event.target.value)}
+            error={errors.number}
+            autoFocus
+          />
+          <InputField
+            label="Fecha de resolución (opcional)"
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+            error={errors.date}
+          />
+          <div>
+            <InputField
+              label="Tipo de resolución"
+              list={typeListId}
+              maxLength={50}
+              value={type}
+              onChange={(event) => setType(event.target.value)}
+              error={errors.type}
+              placeholder="Asesor, Jurado u otro tipo"
+            />
+            <datalist id={typeListId}>
+              {resolutionTypeSuggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
+            </datalist>
+          </div>
+          <div className="sm:col-span-2">
+            <InputField
+              label="URL del documento"
+              type="url"
+              value={fileUrl}
+              onChange={(event) => setFileUrl(event.target.value)}
+              error={errors.fileUrl}
+              placeholder="https://example.com/documento.pdf"
+            />
+            <p className="mt-2 text-xs text-muted">Enlace opcional al documento. No se sube ningún archivo.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
+          <Button type="submit" disabled={saving || noExpedients}>
+            <Save size={16} aria-hidden="true" />
+            {saving ? 'Guardando…' : 'Guardar resolución'}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}

@@ -1,29 +1,106 @@
 import { useState } from 'react'
-import { FileText, Loader2, Search } from 'lucide-react'
+import { FileText, Loader2, Plus, Search } from 'lucide-react'
 import { Badge } from '../../shared/ui/Badge'
 import { Button } from '../../shared/ui/Button'
 import { Card } from '../../shared/ui/Card'
 import { EmptyState } from '../../shared/ui/EmptyState'
 import { PageHeader } from '../../shared/ui/PageHeader'
+import { useAuth } from '../auth/auth-context'
+import { canManageExpedients } from '../auth/roles'
 import { useDossiers } from '../expedientes/dossier-context'
 import { filterResolutions } from './api/resolution-mappers'
+import type { ResolutionResponse } from './api/resolution-types'
 import { useResolutions } from './hooks/use-resolutions'
+import { ResolutionDeleteDialog } from './ResolutionDeleteDialog'
+import { ResolutionForm } from './ResolutionForm'
+import { backendExpedientOptions } from './resolution-form-model'
 import { resolutionListItems } from './resolution-list-model'
+import type { ResolutionListItem } from './resolution-list-model'
 import { ResolutionTable } from './ResolutionTable'
+
+function expedientLabel(resolution: ResolutionResponse, records: ReturnType<typeof useDossiers>['records']) {
+  return resolutionListItems([resolution], records)[0]?.expedientNumber
+    ?? `Expediente #${resolution.expedientId}`
+}
 
 export function ResolutionsPage() {
   const { records } = useDossiers()
-  const { resolutions, loading, error, reload } = useResolutions()
+  const { state: auth } = useAuth()
+  const { resolutions, loading, error, reload, applySaved, applyDeleted } = useResolutions()
   const [search, setSearch] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<ResolutionResponse>()
+  const [deleting, setDeleting] = useState<ResolutionListItem>()
+  const [success, setSuccess] = useState('')
   const items = resolutionListItems(filterResolutions(resolutions, search), records)
   const unresolved = items.filter((item) => item.expedientNumber === null).length
+  const canManage = auth.status === 'authenticated' && canManageExpedients(auth.user?.role)
+  const expedients = backendExpedientOptions(records)
+  const formOpen = creating || editing !== undefined
+
+  function startCreate() {
+    setEditing(undefined)
+    setDeleting(undefined)
+    setCreating(true)
+    setSuccess('')
+  }
+
+  function startEdit(resolution: ResolutionResponse) {
+    setCreating(false)
+    setDeleting(undefined)
+    setEditing(resolution)
+    setSuccess('')
+  }
+
+  function startDelete(item: ResolutionListItem) {
+    setCreating(false)
+    setEditing(undefined)
+    setDeleting(item)
+    setSuccess('')
+  }
+
+  function closeForm() {
+    setCreating(false)
+    setEditing(undefined)
+  }
+
+  function saved(resolution: ResolutionResponse, created: boolean) {
+    applySaved(resolution)
+    closeForm()
+    setSuccess(created
+      ? `Resolución ${resolution.number} registrada correctamente.`
+      : `Resolución ${resolution.number} actualizada correctamente.`)
+  }
+
+  function deleted(resolution: ResolutionResponse) {
+    applyDeleted(resolution.id)
+    setDeleting(undefined)
+    setSuccess(`Resolución ${resolution.number} eliminada correctamente.`)
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Resoluciones"
-        description="Consulta las resoluciones registradas en el servidor y ubica el expediente al que pertenecen."
+        description="Consulta y administra las resoluciones registradas en el servidor."
+        action={canManage && !loading && !error ? (
+          <Button onClick={startCreate}>
+            <Plus size={18} aria-hidden="true" />
+            Nueva resolución
+          </Button>
+        ) : undefined}
       />
+      {success && <p role="status" className="rounded-lg bg-success-soft p-4 text-sm text-success">{success}</p>}
+      {formOpen && canManage && (
+        <ResolutionForm
+          key={editing?.id ?? 'new'}
+          initial={editing}
+          expedients={expedients}
+          expedientLabel={editing ? expedientLabel(editing, records) : ''}
+          onCancel={closeForm}
+          onSaved={saved}
+        />
+      )}
       {loading && (
         <Card className="p-5">
           <p role="status" className="flex items-center gap-2 text-sm text-muted">
@@ -77,7 +154,12 @@ export function ResolutionsPage() {
               </div>
             </div>
             {items.length ? (
-              <ResolutionTable items={items} />
+              <ResolutionTable
+                items={items}
+                canManage={canManage}
+                onEdit={startEdit}
+                onDelete={startDelete}
+              />
             ) : (
               <EmptyState
                 icon={search ? Search : FileText}
@@ -89,6 +171,14 @@ export function ResolutionsPage() {
             )}
           </Card>
         </>
+      )}
+      {deleting && (
+        <ResolutionDeleteDialog
+          resolution={deleting.resolution}
+          expedientLabel={deleting.expedientNumber ?? `Expediente #${deleting.resolution.expedientId}`}
+          onCancel={() => setDeleting(undefined)}
+          onDeleted={deleted}
+        />
       )}
     </div>
   )

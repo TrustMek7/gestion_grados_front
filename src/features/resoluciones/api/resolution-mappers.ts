@@ -28,6 +28,13 @@ export function buildResolutionRequest(
   }
 }
 
+export function buildResolutionUpdateRequest(
+  original: ResolutionResponse,
+  values: ResolutionFormValues
+): ResolutionRequest {
+  return buildResolutionRequest(original.expedientId, values)
+}
+
 export function resolutionFormFromResponse(
   resolution: ResolutionResponse
 ): ResolutionFormValues {

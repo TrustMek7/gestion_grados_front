@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, NetworkError } from '../../../shared/api/http-client'
+import { sortResolutions } from '../api/resolution-mappers'
 import { getResolutions } from '../api/resolutions-service'
 import type { ResolutionResponse } from '../api/resolution-types'
 
@@ -22,6 +23,17 @@ export function useResolutions() {
     setAttempt((current) => current + 1)
   }, [])
 
+  const applySaved = useCallback((resolution: ResolutionResponse) => {
+    setResolutions((current) => sortResolutions([
+      ...current.filter((item) => item.id !== resolution.id),
+      resolution,
+    ]))
+  }, [])
+
+  const applyDeleted = useCallback((id: number) => {
+    setResolutions((current) => current.filter((item) => item.id !== id))
+  }, [])
+
   useEffect(() => {
     const controller = new AbortController()
     void getResolutions(controller.signal)
@@ -35,5 +47,5 @@ export function useResolutions() {
     return () => controller.abort()
   }, [attempt])
 
-  return { resolutions, loading, error, reload }
+  return { resolutions, loading, error, reload, applySaved, applyDeleted }
 }
