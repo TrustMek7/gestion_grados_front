@@ -4,7 +4,7 @@ export interface DashboardDossier {
   id: string
   graduate: string
   school: string
-  degree: 'Bachiller' | 'Título profesional'
+  degree: 'Bachiller' | 'Título profesional' | 'No informado'
   modality: 'Tesis' | 'Artículo de investigación'
   status: DossierStatus
   openedAt: string

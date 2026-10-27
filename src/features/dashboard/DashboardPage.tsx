@@ -21,7 +21,7 @@ const shortcuts = [
 ]
 
 export function DashboardPage() {
-  const { records: allRecords } = useDossiers()
+  const { demoRecords: allRecords, syncStatus } = useDossiers()
   const schools = [...new Set(allRecords.map((item) => item.school))].sort((a, b) => a.localeCompare(b, 'es'))
   const years = [...new Set(allRecords.map((item) => item.openedAt.slice(0, 4)))].sort().reverse()
   const [year, setYear] = useState('2026')
@@ -32,6 +32,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Panel de control" description="Resumen de expedientes, estados y sustentaciones de Grados y Títulos." action={<Badge>Datos de demostración</Badge>} />
+      {syncStatus === 'synced' && <p role="status" className="rounded-lg border border-info/30 bg-info-soft p-4 text-sm leading-6 text-info">El listado conectado al servidor está disponible en Expedientes. Este panel conserva sus indicadores y registros de demostración.</p>}
       <Card className="p-4 sm:p-5">
         <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
           <SelectField label="Año de ingreso" value={year} onChange={(event) => setYear(event.target.value)}><option value="all">Todos los años</option>{years.map((value) => <option key={value} value={value}>{value}</option>)}</SelectField>
