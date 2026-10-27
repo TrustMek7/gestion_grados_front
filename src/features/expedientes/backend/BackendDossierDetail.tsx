@@ -5,6 +5,8 @@ import { Card } from '../../../shared/ui/Card'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { useExpedientDetail } from '../hooks/use-expedient-detail'
 import type { ExpedientDetail } from '../api/api-types'
+import { useAuth } from '../../auth/auth-context'
+import { canManageExpedients } from '../../auth/roles'
 import { useDossiers } from '../dossier-context'
 import type { Dossier } from '../types'
 import { BackendAssignmentSection } from '../academic/BackendAssignmentSection'
@@ -16,6 +18,8 @@ import { isBackendSection } from './backend-sections'
 export function BackendDossierDetail({ backendId, record }: { backendId: number; record: Dossier }) {
   const { detail, loading, error, reload, setDetail } = useExpedientDetail(backendId)
   const { retrySync } = useDossiers()
+  const { state: auth } = useAuth()
+  const canManage = auth.status === 'authenticated' && canManageExpedients(auth.user?.role)
   const [params] = useSearchParams()
   const { state } = useLocation()
   const requestedSection = params.get('seccion')
@@ -35,7 +39,7 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
       <PageHeader
         title={record.id}
         description="Detalle del expediente registrado en el servidor."
-        action={<Link to={`/expedientes/${backendId}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Pencil size={16} aria-hidden="true" />Editar datos básicos</Link>}
+        action={canManage ? <Link to={`/expedientes/${backendId}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Pencil size={16} aria-hidden="true" />Editar datos básicos</Link> : undefined}
       />
       <BackendDetailNav section={section} />
       {loading && <Card className="p-5"><p role="status" className="text-sm text-muted">Cargando detalle del expediente…</p></Card>}
@@ -47,7 +51,7 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
       )}
       {detail && section === 'general' && <BackendGeneralSection summary={detail.summary} />}
       {detail && section === 'asignaciones' && (
-        <BackendAssignmentSection backendId={backendId} detail={detail} onSaved={handleSaved} />
+        <BackendAssignmentSection backendId={backendId} detail={detail} canManage={canManage} onSaved={handleSaved} />
       )}
       {detail && section !== 'general' && section !== 'asignaciones' && <BackendSectionPlaceholder />}
     </div>

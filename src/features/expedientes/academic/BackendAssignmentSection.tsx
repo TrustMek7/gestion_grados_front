@@ -6,10 +6,11 @@ import { JuryCard } from './JuryCard'
 interface BackendAssignmentSectionProps {
   backendId: number
   detail: ExpedientDetail
+  canManage: boolean
   onSaved: (detail: ExpedientDetail) => void
 }
 
-export function BackendAssignmentSection({ backendId, detail, onSaved }: BackendAssignmentSectionProps) {
+export function BackendAssignmentSection({ backendId, detail, canManage, onSaved }: BackendAssignmentSectionProps) {
   const { teachers, loading, error, reload } = useTeachers()
   const advisorKey = [
     detail.advisor?.id ?? 'none',
@@ -27,6 +28,7 @@ export function BackendAssignmentSection({ backendId, detail, onSaved }: Backend
         key={advisorKey}
         backendId={backendId}
         detail={detail}
+        canManage={canManage}
         onSaved={onSaved}
         teachers={teachers}
         teachersLoading={loading}
@@ -37,6 +39,7 @@ export function BackendAssignmentSection({ backendId, detail, onSaved }: Backend
         key={juryKey}
         backendId={backendId}
         detail={detail}
+        canManage={canManage}
         onSaved={onSaved}
         teachers={teachers}
         teachersLoading={loading}

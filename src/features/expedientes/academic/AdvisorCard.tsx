@@ -13,6 +13,7 @@ import type { CatalogTeacher, ExpedientDetail } from '../api/api-types'
 interface AdvisorCardProps {
   backendId: number
   detail: ExpedientDetail
+  canManage: boolean
   onSaved: (detail: ExpedientDetail) => void
   teachers: CatalogTeacher[]
   teachersLoading: boolean
@@ -20,7 +21,7 @@ interface AdvisorCardProps {
   onRetryTeachers: () => void
 }
 
-export function AdvisorCard({ backendId, detail, onSaved, teachers, teachersLoading, teachersError, onRetryTeachers }: AdvisorCardProps) {
+export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, teachersLoading, teachersError, onRetryTeachers }: AdvisorCardProps) {
   const { values, update, isValid, toRequest } = useAdvisorForm(detail)
   const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, onSaved)
 
@@ -28,6 +29,7 @@ export function AdvisorCard({ backendId, detail, onSaved, teachers, teachersLoad
     <Card className="p-5 sm:p-6">
       <h2 className="text-lg font-semibold">Asesor</h2>
       <p className="mt-1 text-sm text-muted">Asesor único del expediente. La resolución es opcional.</p>
+      {!canManage && <p className="mt-2 text-xs text-muted">Solo lectura: se requiere el rol ADMIN_GT para editar.</p>}
       <div className="mt-4"><AcademicFeedback error={error} success={success} fieldErrors={fieldErrors} /></div>
       <form
         className="mt-4 space-y-4"
@@ -44,6 +46,7 @@ export function AdvisorCard({ backendId, detail, onSaved, teachers, teachersLoad
             loading={teachersLoading}
             error={teachersError}
             onRetry={onRetryTeachers}
+            disabled={!canManage}
             errorMessage={fieldErrors['advisor.teacherId']}
           />
           {/* TODO(S9-10): mover la gestión de resoluciones a su propia pantalla. */}
@@ -51,6 +54,7 @@ export function AdvisorCard({ backendId, detail, onSaved, teachers, teachersLoad
             label="Resolución (opcional)"
             value={values.resolutionClientId}
             onChange={(event) => update({ resolutionClientId: event.target.value })}
+            disabled={!canManage}
           >
             <option value="">Sin resolución</option>
             {detail.resolutions.map((resolution) => (
@@ -64,9 +68,10 @@ export function AdvisorCard({ backendId, detail, onSaved, teachers, teachersLoad
             type="date"
             value={values.assignedAt}
             onChange={(event) => update({ assignedAt: event.target.value })}
+            disabled={!canManage}
           />
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        {canManage && <div className="flex flex-wrap justify-end gap-2">
           {detail.advisor && (
             <Button
               variant="secondary"
@@ -79,7 +84,7 @@ export function AdvisorCard({ backendId, detail, onSaved, teachers, teachersLoad
           <Button type="submit" disabled={!isValid || saving}>
             {saving ? 'Guardando…' : 'Guardar asesor'}
           </Button>
-        </div>
+        </div>}
       </form>
     </Card>
   )
