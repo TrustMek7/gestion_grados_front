@@ -13,7 +13,7 @@ import { mockTeachers } from './docentes.mock'
 import { teacherHistory } from './teacher-history'
 
 export function TeachersPage() {
-  const { records } = useDossiers()
+  const { demoRecords: records } = useDossiers()
   const [query, setQuery] = useState('')
   const [school, setSchool] = useState('')
   const teachers = mockTeachers.filter((teacher) => (!school || teacher.school === school) && normalizeSearch(`${teacher.name} ${teacher.id}`).includes(normalizeSearch(query)))

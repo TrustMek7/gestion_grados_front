@@ -11,7 +11,7 @@ import { downloadImportTemplate, readImport, reviewImport } from './import-model
 import type { ImportRow } from './import-model'
 
 export function ImportPanel() {
-  const { records, importRecords, storageWarning } = useDossiers()
+  const { demoRecords: records, importRecords, storageWarning } = useDossiers()
   const [rows, setRows] = useState<ImportRow[]>([])
   const [file, setFile] = useState('')
   const [busy, setBusy] = useState(false)
