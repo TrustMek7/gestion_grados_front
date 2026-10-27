@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { ApiError, NetworkError } from '../../../shared/api/http-client'
+import { AcademicPreservationError } from '../academic/academic-request-mapper'
 import { replaceAcademic } from '../api/academic-service'
 import type { AcademicRequest } from '../api/academic-types'
 import type { ExpedientDetail } from '../api/api-types'
@@ -13,18 +14,20 @@ export function useAcademicSave(
   const [success, setSuccess] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
-  const save = useCallback(async (request: AcademicRequest, message: string) => {
+  const save = useCallback(async (buildRequest: () => AcademicRequest, message: string) => {
     setSaving(true)
     setError('')
     setSuccess('')
     setFieldErrors({})
     try {
-      const saved = await replaceAcademic(backendId, request)
+      const saved = await replaceAcademic(backendId, buildRequest())
       onSaved(saved)
       setSuccess(message)
       return true
     } catch (cause: unknown) {
-      if (cause instanceof ApiError) {
+      if (cause instanceof AcademicPreservationError) {
+        setError(cause.message)
+      } else if (cause instanceof ApiError) {
         setError(cause.message)
         setFieldErrors(cause.validationErrors)
       } else if (cause instanceof NetworkError) {

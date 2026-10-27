@@ -55,7 +55,7 @@ export function JuryCard({ backendId, detail, canManage, onSaved, teachers, teac
         <Button variant="secondary" onClick={add} disabled={saving}>Agregar integrante</Button>
         <Button
           disabled={!isValid || saving}
-          onClick={() => void save(toRequest(detail), 'Jurado guardado correctamente.')}
+          onClick={() => void save(() => toRequest(detail), 'Jurado guardado correctamente.')}
         >
           {saving ? 'Guardando…' : 'Guardar jurado'}
         </Button>

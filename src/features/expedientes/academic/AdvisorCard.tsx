@@ -35,7 +35,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
         className="mt-4 space-y-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (isValid) void save(toRequest(detail), 'Asesor guardado correctamente.')
+          if (isValid) void save(() => toRequest(detail), 'Asesor guardado correctamente.')
         }}
       >
         <div className="grid gap-4 lg:grid-cols-2">
@@ -76,7 +76,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
             <Button
               variant="secondary"
               disabled={saving}
-              onClick={() => void save(withAdvisor(detail, null), 'Asesor eliminado correctamente.')}
+              onClick={() => void save(() => withAdvisor(detail, null), 'Asesor eliminado correctamente.')}
             >
               Quitar asesor
             </Button>
