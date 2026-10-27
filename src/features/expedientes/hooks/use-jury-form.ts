@@ -43,9 +43,12 @@ function validate(members: JuryDraft[]): string[] {
   return errors
 }
 
-function toInput(member: JuryDraft): AcademicJuryInput {
+function toInput(member: JuryDraft, detail: ExpedientDetail): AcademicJuryInput {
+  const saved = member.id === null
+    ? detail.jury.find((item) => item.teacherId === member.teacherId && item.role === member.role)
+    : undefined
   return {
-    id: member.id,
+    id: saved?.id ?? member.id,
     teacherId: Number(member.teacherId),
     role: member.role,
     resolutionClientId: member.resolutionClientId || null,
@@ -70,7 +73,7 @@ export function useJuryForm(detail: ExpedientDetail) {
   const validation = validate(members)
   const isValid = validation.length === 0
   const toRequest = (current: ExpedientDetail): AcademicRequest => {
-    const jury = members.length ? members.map(toInput) : null
+    const jury = members.length ? members.map((member) => toInput(member, current)) : null
     return withJury(current, jury)
   }
   return { members, add, remove, update, validation, isValid, toRequest }
