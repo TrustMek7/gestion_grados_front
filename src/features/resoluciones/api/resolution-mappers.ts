@@ -48,7 +48,7 @@ function compareResolutions(left: ResolutionResponse, right: ResolutionResponse)
   } else if (right.resolutionDate) {
     return 1
   }
-  return left.number.localeCompare(right.number, 'es', { sensitivity: 'base' })
+  return right.id - left.id
 }
 
 export function sortResolutions(resolutions: ResolutionResponse[]): ResolutionResponse[] {

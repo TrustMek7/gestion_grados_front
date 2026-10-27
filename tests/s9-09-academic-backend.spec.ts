@@ -275,7 +275,7 @@ test('las secciones de S9-10 muestran un estado neutro sin datos mock', async ({
   await openExpedient(page, state, 'ADMIN_GT')
   const sections = ['Resoluciones', 'Sorteos externos', 'Sustentación'] as const
   for (const label of sections) {
-    await page.getByRole('link', { name: label, exact: true }).click()
+    await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: label, exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Sección aún no disponible', exact: true })).toBeVisible()
     await expect(page.getByText('Esta sección se habilitará en una entrega posterior (S9-10).')).toBeVisible()
   }
