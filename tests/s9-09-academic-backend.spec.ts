@@ -265,6 +265,7 @@ test('valida docente y cargo unicos y guarda los cargos en mayusculas', async ({
   expect(state.academicCalls).toHaveLength(0)
 
   await page.getByLabel('Cargo *', { exact: true }).nth(2).selectOption('VOCAL')
+  await page.getByLabel('Resolución de designación del integrante 1 (opcional)', { exact: true }).selectOption('resolution-10')
   await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Jurado guardado correctamente.')
   expect(state.academicCalls).toHaveLength(1)
@@ -272,6 +273,7 @@ test('valida docente y cargo unicos y guarda los cargos en mayusculas', async ({
   expect(body.jury).toHaveLength(3)
   expect(body.jury?.map((member) => member.role)).toEqual(['PRESIDENTE', 'SECRETARIO', 'VOCAL'])
   expect(body.jury?.[2]?.teacherId).toBe(4)
+  expect(body.jury?.[0]?.resolutionClientId).toBe('resolution-10')
   expect(body.advisor).toEqual({
     id: 5,
     teacherId: 1,
@@ -366,6 +368,18 @@ test('permite corregir la fecha heredada antes de reemplazar el agregado académ
   await save.click()
   await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
   expect(state.academicCalls[0]?.draws).toEqual([{ id: 8, date: '2026-04-01', resolutionClientId: 'resolution-11', teacherIds: [2] }])
+})
+
+test('bloquea el reemplazo si la sustentación heredada carece de fecha y no elimina datos', async ({ page }) => {
+  const state = createState()
+  state.detail.defense!.date = null
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('4')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('sustentación registrada no tiene fecha')
+  expect(state.academicCalls).toHaveLength(0)
+  expect(state.detail.defense).toEqual({ id: 9, date: null, result: 'Aprobado' })
+  expect(state.detail.resolutions.map((resolution) => resolution.id)).toEqual([10, 11])
 })
 
 test('sin ADMIN_GT no aparecen acciones para administrar resoluciones ni sorteos', async ({ page }) => {
