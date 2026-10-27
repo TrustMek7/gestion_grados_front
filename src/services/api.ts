@@ -3,7 +3,9 @@
  * Conecta con los endpoints bajo /api/v1 de Spring Boot (puerto 8080).
  */
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || 'http://localhost:8080/api/v1'
+import { apiBaseUrl } from '../shared/api/config'
+
+const API_BASE_URL = apiBaseUrl
 export const TOKEN_STORAGE_KEY = 'unsa.auth-token'
 
 export function isAutomatedTest(): boolean {
@@ -130,6 +132,12 @@ export interface BackendExpedientSummary {
   defenseDate: string | null
   defenseResult: string | null
   updatedAt: string | null
+  researchWorkId: number | null
+  researchWorkType: string | null
+  graduateFirstNames: string | null
+  graduateLastNames: string | null
+  createdByName: string | null
+  updatedByName: string | null
 }
 
 /** Contrato de `GET /expedients/{id}/detail` (ExpedientApiModels.Detail). */
@@ -142,6 +150,35 @@ export interface BackendExpedientDetail {
   defense: { id: number; date: string | null; result: string | null } | null
 }
 
+export interface BackendAcademicRequest {
+  resolutions: Array<{
+    id?: number
+    clientId: string
+    number: string
+    date: string | null
+    type: string | null
+  }>
+  advisor: {
+    id?: number
+    teacherId: number
+    resolutionClientId: string | null
+    assignedAt: string | null
+  } | null
+  jury: Array<{
+    id?: number
+    teacherId: number
+    role: 'PRESIDENTE' | 'SECRETARIO' | 'VOCAL' | 'ACCESITARIO'
+    resolutionClientId: string | null
+  }> | null
+  draws: Array<{
+    id?: number
+    date: string
+    resolutionClientId: string | null
+    teacherIds: number[]
+  }>
+  defense: { date: string; result: string | null } | null
+}
+
 export interface ExpedientSearchParams { search?: string; schoolId?: number; statusId?: number; modalityId?: number; year?: number }
 
 export const expedientsApi = {
@@ -152,7 +189,20 @@ export const expedientsApi = {
     return request<BackendExpedientSummary[]>(`/expedients/search${query.size ? `?${query}` : ''}`)
   },
 
-  detail: (id: number | string) => request<BackendExpedientDetail>(`/expedients/${id}/detail`),
+  detail: (id: number | string, signal?: AbortSignal) =>
+    request<BackendExpedientDetail>(`/expedients/${id}/detail`, { signal }),
+
+  replaceAcademic: (id: number | string, data: BackendAcademicRequest) =>
+    request<BackendExpedientDetail>(`/expedients/${id}/academic`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  updateStatus: (id: number | string, statusId: number) =>
+    request<BackendExpedientSummary>(`/expedients/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ statusId }),
+    }),
 
   create: (data: unknown) => request<{ id: number; number: string }>('/expedients', {
     method: 'POST',

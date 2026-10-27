@@ -117,9 +117,11 @@ La aplicación abrirá en: [http://localhost:5173/](http://localhost:5173/)
 | **Reportes** | `GET` | `/api/v1/reports/teachers` | Participaciones docentes |
 | **Reportes** | `GET` | `/api/v1/reports/statistics` | Estadísticas para acreditación |
 
-El listado y el detalle de expedientes están conectados al frontend. El detalle
-representa las resoluciones, asesor, jurado, sorteos y sustentación recibidos del
-servidor, pero estas relaciones todavía no se pueden editar desde el frontend.
+El listado y el detalle de expedientes están conectados al frontend. Desde el detalle
+se pueden editar y guardar estado administrativo y datos académicos (resoluciones,
+asesor, jurado, sorteos y sustentación). La actualización académica reemplaza el
+conjunto completo y conserva los IDs existentes. La API actual no permite subir o
+cambiar los archivos de las resoluciones.
 Dashboard, historial docente y reportes permanecen en modo demostración.
 
 ---
