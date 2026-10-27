@@ -4,16 +4,20 @@ Frontend administrativo de la **Universidad Nacional de San Agustín**.
 
 ## Estado
 
-Entrega 9: administración y carga histórica, reportes Excel, docentes, expedientes y acceso simulado
-sobre React + Vite + TypeScript + Tailwind CSS. Menú lateral fijo desde 1280 px y
+Entrega 9: administración y carga histórica, reportes Excel, docentes, expedientes e inicio de sesión
+institucional/demo sobre React + Vite + TypeScript + Tailwind CSS. Menú lateral fijo desde 1280 px y
 panel modal en pantallas pequeñas, con cierre por Escape, fondo o selección.
 
 Rutas: `/login`, `/inicio`, `/expedientes`, `/docentes`, `/reportes` y `/administracion`.
-El inicio muestra indicadores, estados, próximas sustentaciones y expedientes
-recientes. Expedientes permite registrar, consultar y editar datos básicos.
-Docentes, reportes y administración cuentan con sus pantallas de demostración.
-Todo el acceso es mock: no hay SDK de Google, peticiones
-de autenticación, tokens, contratos de API ni conexión al backend.
+El proyecto conserva módulos de demostración y una integración parcial con Spring Boot.
+Expedientes puede consultar el listado y el detalle del servidor, y crear/editar datos
+básicos mediante los endpoints existentes. La academia del expediente, docentes,
+reportes, dashboard y administración siguen usando datos de demostración.
+El login admite escenarios demo y Google Identity Services cuando se configura su
+cliente; el frontend envía el JWT a `/auth/me` y a las peticiones protegidas. La
+autorización final corresponde al backend.
+La base de API se configura con `VITE_API_BASE_URL` (por defecto,
+`http://localhost:8080/api/v1`).
 Las referencias originales se conservan en `mockups/`.
 
 ## Requisitos y ejecución
@@ -31,19 +35,17 @@ Abrir la URL indicada por Vite, normalmente http://localhost:5173.
 En PowerShell, si se bloquea `npm.ps1`, usar `npm.cmd` en lugar de `npm`,
 sin cambiar la política de ejecución del equipo.
 
-## Acceso de demostración
+## Acceso institucional y demostración
 
-El proyecto abre la pantalla de acceso. **Continuar con Google** simula un acceso
-autorizado después de una breve espera, sin abrir Google ni pedir credenciales.
-En **Escenarios de demostración** se puede elegir acceso denegado, error de
-autenticación o sesión vencida, y luego volver al escenario autorizado.
+En un navegador normal, con `VITE_GOOGLE_CLIENT_ID` configurado y acceso a Google
+Identity Services, la pantalla obtiene una credencial y consulta `/auth/me`. Si no
+está disponible el proveedor, o al ejecutar pruebas, **Continuar con Google** ofrece
+el escenario autorizado de demostración. En **Escenarios de demostración** también
+se puede elegir acceso denegado, error o sesión vencida.
 
-La sesión mock se conserva al recargar, en `sessionStorage`, durante 30 minutos.
-Se guarda únicamente su fecha de vencimiento, sin datos personales ni tokens.
-Cerrar sesión elimina ese estado y devuelve al login; las rutas internas redirigen
-al login cuando no hay sesión mock. El acceso devuelve al módulo solicitado.
-Este comportamiento es una simulación de interfaz, no un control de seguridad real.
-El botón de salida y la etiqueta **Demo** están disponibles también en móvil.
+La sesión de interfaz y el token se guardan en `sessionStorage`; cerrar sesión los
+elimina. En modo demo, la sesión solo simula el acceso y no autoriza solicitudes
+protegidas del backend.
 
 ## Panel de inicio (mock)
 
@@ -68,20 +70,31 @@ El panel comparte los registros con el contexto de expedientes; crear o editar
 un expediente actualiza los indicadores y tablas de acuerdo con sus filtros.
 No hay peticiones de datos, API ni contratos propuestos.
 
-## Expedientes (mock)
+## Expedientes (demostración e integración parcial)
 
 - `/expedientes`: listado con búsqueda por número, graduando, código o título del
   trabajo; filtros combinados por escuela, año de ingreso, modalidad y estado.
 - `/expedientes/nuevo`: formulario de registro con campos obligatorios, número
   único (sin distinguir mayúsculas), longitudes y fecha de inicio hasta hoy.
-- `/expedientes/:id`: datos generales, asesor y jurado, resoluciones, sorteos externos y sustentación.
-- `/expedientes/:id/editar`: edición de esos datos. Cancelar no guarda cambios.
+- En sesión conectada, el listado consulta `GET /expedients/search`; el detalle usa
+  el ID numérico y consulta `GET /expedients/{id}/detail`. La vista conectada muestra
+  resoluciones y sus asociaciones con asesor, jurado, sorteos y sustentación.
+- El formulario básico usa catálogos y CRUD del backend. La edición de datos básicos
+  está conectada, pero sus operaciones se ejecutan como peticiones independientes.
+- La vista conectada de datos académicos es de solo lectura: guardar resoluciones,
+  asesor, jurado, sorteos, sustentación y cambios de estado aún no está integrado.
+- Los expedientes demo mantienen el flujo local de detalle y edición; cancelar no guarda cambios.
 
-La colección compartida en `features/expedientes` se guarda en `sessionStorage`
-bajo `unsa.mock-dossiers.v1`. Se conserva al recargar o cerrar la sesión mock en
-la misma pestaña; no se envía a ningún servicio. Usar únicamente datos ficticios.
+La colección de demostración en `features/expedientes` se guarda en `sessionStorage`
+bajo `unsa.mock-dossiers.v1`. Se mantiene separada de los resultados del backend;
+el dashboard, docentes, reportes y administración siguen leyendo esa colección demo.
 Si el almacenamiento no está disponible, se advierte que los cambios solo duran
 hasta la recarga. Los datos inválidos en almacenamiento recuperan la base de ejemplo.
+
+La respuesta del backend todavía no incluye grado/título; el front lo presenta como
+«No informado», sin asignar un valor ficticio. Si escuela, modalidad o estado no
+coinciden con los catálogos/modelos visibles del frontend, el registro se omite del
+listado y se muestra un aviso con el conteo.
 
 Las escuelas, estados, modalidades y docentes son catálogos de demostración.
 Las secciones del detalle se pueden abrir mediante `?seccion=asignaciones`,

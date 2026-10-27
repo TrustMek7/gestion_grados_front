@@ -92,7 +92,7 @@ Este comando poblará de inmediato:
 ### 1. Variables de Entorno en el Frontend
 En la raíz del proyecto `gestion_grados_front`, crea o edita el archivo `.env.local`:
 ```ini
-VITE_API_URL=http://localhost:8080/api/v1
+VITE_API_BASE_URL=http://localhost:8080/api/v1
 ```
 
 ### 2. Iniciar el Servidor de Desarrollo
@@ -116,6 +116,11 @@ La aplicación abrirá en: [http://localhost:5173/](http://localhost:5173/)
 | **Dashboard** | `GET` | `/api/v1/dashboard` | Indicadores de inicio y próximas sustentaciones |
 | **Reportes** | `GET` | `/api/v1/reports/teachers` | Participaciones docentes |
 | **Reportes** | `GET` | `/api/v1/reports/statistics` | Estadísticas para acreditación |
+
+El listado y el detalle de expedientes están conectados al frontend. El detalle
+representa las resoluciones, asesor, jurado, sorteos y sustentación recibidos del
+servidor, pero estas relaciones todavía no se pueden editar desde el frontend.
+Dashboard, historial docente y reportes permanecen en modo demostración.
 
 ---
 

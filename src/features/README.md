@@ -3,27 +3,30 @@
 Cada módulo incorporará sus páginas, componentes, tipos y servicios específicos:
 autenticación, inicio, expedientes, docentes, reportes y administración.
 
-`auth/` contiene la pantalla de acceso y el contexto de sesión de demostración,
-con escenarios autorizado, denegado, error y vencimiento. Todo es local y simulado;
-no se conecta a Google ni al backend, ni define contratos de integración.
+`auth/` contiene la pantalla y el contexto de sesión. El flujo demo conserva sus
+escenarios de prueba; en navegador real se puede obtener un JWT con Google Identity
+Services y consultar `/auth/me`.
 
-`dashboard/` contiene el panel de inicio, la base ficticia inicial y sus componentes.
-`expedientes/` contiene listado, formulario, detalle, validaciones y contexto mock.
-Los dos módulos consumen la colección de `DossierProvider`, persistida en la pestaña
-con `sessionStorage`. No hay contratos ni servicios HTTP.
+`dashboard/` contiene el panel de inicio y la base ficticia inicial. Sus métricas
+siguen siendo demo incluso cuando el listado de expedientes consulta el servidor.
+`expedientes/` contiene listado, formularios, detalle, validaciones y proveedores
+para ambos orígenes: la colección demo en `sessionStorage` y los resúmenes cargados
+de `GET /expedients/search`. El detalle conectado consulta `/detail` por ID numérico.
+El CRUD básico consulta catálogos, graduandos, expedientes y trabajos.
 
 `expedientes/academic/` agrupa asesor, jurado, resoluciones, resultados de sorteos
-externos y sustentación. Sus vínculos usan identificadores estables del mock.
-Las referencias PDF guardan solo nombre y tamaño; no se conserva contenido.
+externos y sustentación. Sus formularios y vínculos aún son demo/locales; el detalle
+conectado solo representa las relaciones académicas que devuelve el backend.
+Las referencias PDF guardan solo nombre y tamaño en demo; no se conserva contenido.
 `docentes/` aporta el catálogo ficticio compartido, su consulta y el historial
 derivado de las designaciones de cada expediente (RF-GT-12). Incluye filtros por
 participación y año de resolución y enlaces a expedientes y resoluciones.
 
 Alcance: RF-GT-01 a RF-GT-21. Las funciones de negocio se incorporarán por entrega.
 
-`reportes/` implementa consultas mock de participaciones, sorteos, estadísticas
+`reportes/` implementa consultas demo de participaciones, sorteos, estadísticas
 y trabajos sustentados, además de exportación Excel local con filtros y criterios.
-Comparte la colección de expedientes y la lógica de participación docente.
+Comparte la colección demo de expedientes y la lógica de participación docente.
 
 `administracion/` contiene carga histórica de datos básicos desde una plantilla
 Excel mock, previsualización, observaciones y consulta de lotes confirmados.
