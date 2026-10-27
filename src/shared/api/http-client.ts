@@ -1,3 +1,5 @@
+import { getStoredToken } from '../../services/api'
+
 export class ApiError extends Error {
   declare status: number
   declare error: string
@@ -136,6 +138,5 @@ export async function del(url: string, signal?: AbortSignal): Promise<void> {
 // Devuelve undefined hoy; cuando haya auth real, esta función debería
 // leer el token de la sesión OAuth2 y devolver la cadena.
 export function getAuthToken(): string | undefined {
-  return undefined
+  return getStoredToken() ?? undefined
 }
-

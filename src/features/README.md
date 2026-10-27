@@ -15,9 +15,9 @@ de `GET /expedients/search`. El detalle conectado consulta `/detail` por ID num�
 El CRUD básico consulta catálogos, graduandos, expedientes y trabajos.
 
 `expedientes/academic/` agrupa asesor, jurado, resoluciones, resultados de sorteos
-externos y sustentación. Sus formularios y vínculos aún son demo/locales; el detalle
-conectado solo representa las relaciones académicas que devuelve el backend.
-Las referencias PDF guardan solo nombre y tamaño en demo; no se conserva contenido.
+externos y sustentación. Para expedientes del servidor, sus cambios se envían como
+reemplazo total a la API; para expedientes demo, se guardan en la colección local.
+Los archivos de resolución existentes se conservan, pero no se cargan desde el front.
 `docentes/` aporta el catálogo ficticio compartido, su consulta y el historial
 derivado de las designaciones de cada expediente (RF-GT-12). Incluye filtros por
 participación y año de resolución y enlaces a expedientes y resoluciones.
