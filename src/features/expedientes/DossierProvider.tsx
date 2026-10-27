@@ -97,48 +97,6 @@ export function DossierProvider({ children }: { children: ReactNode }) {
     }
     persist(records.map((item) => (item.id === id ? record : item)))
 
-    if (!isAutomatedTest()) {
-      void (async () => {
-        try {
-          if (data.advisor?.teacherId) {
-            const rawTeacherId = Number(data.advisor.teacherId.replace(/\D+/g, ''))
-            const resNumber =
-              data.resolutions.find((r) => r.id === data.advisor?.resolutionId)?.number || 'RESOL-ASESOR'
-            await expedientsApi
-              .updateAdvisor(id, {
-                teacherId: rawTeacherId,
-                resolutionNumber: resNumber,
-                assignedAt: record.openedAt || today(),
-              })
-              .catch((err) => console.warn('[DossierProvider] Error updateAdvisor:', err))
-          }
-          if (data.jury?.members && data.jury.members.length === 3) {
-            const resNumber =
-              data.resolutions.find((r) => r.id === data.jury?.resolutionId)?.number || 'RESOL-JURADO'
-            await expedientsApi
-              .updateJury(id, {
-                resolutionNumber: resNumber,
-                members: data.jury.members.map((m) => ({
-                  teacherId: Number(m.teacherId.replace(/\D+/g, '')),
-                  role: m.role,
-                })),
-              })
-              .catch((err) => console.warn('[DossierProvider] Error updateJury:', err))
-          }
-          if (data.defense?.date && data.defense.result) {
-            await expedientsApi
-              .updateDefense(id, {
-                defenseDate: data.defense.date,
-                result: data.defense.result,
-              })
-              .catch((err) => console.warn('[DossierProvider] Error updateDefense:', err))
-          }
-        } catch (err) {
-          console.warn('[DossierProvider] Error en sincronización académica:', err)
-        }
-      })()
-    }
-
     return { ok: true, id }
   }
 
