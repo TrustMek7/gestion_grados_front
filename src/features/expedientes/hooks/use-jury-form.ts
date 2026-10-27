@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { withJury } from '../academic/academic-request-mapper'
+import { JURY_ROLES } from '../api/academic-types'
+import type { AcademicJuryInput, AcademicRequest, JuryRole } from '../api/academic-types'
+import type { ExpedientDetail } from '../api/api-types'
+
+export interface JuryDraft {
+  key: string
+  id: number | null
+  teacherId: number | ''
+  role: JuryRole
+  resolutionClientId: string
+}
+
+function fromDetail(detail: ExpedientDetail): JuryDraft[] {
+  return detail.jury.map((member) => ({
+    key: `member-${member.id}`,
+    id: member.id,
+    teacherId: member.teacherId,
+    role: member.role,
+    resolutionClientId: member.resolutionId ? `resolution-${member.resolutionId}` : '',
+  }))
+}
+
+function nextRole(members: JuryDraft[]): JuryRole {
+  const used = new Set(members.map((member) => member.role))
+  return JURY_ROLES.find((role) => !used.has(role)) ?? 'VOCAL'
+}
+
+function validate(members: JuryDraft[]): string[] {
+  const errors: string[] = []
+  if (members.some((member) => member.teacherId === '')) {
+    errors.push('Selecciona un docente en cada integrante del jurado.')
+  }
+  const teacherIds = members.filter((member) => member.teacherId !== '').map((member) => member.teacherId)
+  if (new Set(teacherIds).size !== teacherIds.length) {
+    errors.push('No se puede repetir el mismo docente en el jurado.')
+  }
+  const roles = members.map((member) => member.role)
+  if (new Set(roles).size !== roles.length) {
+    errors.push('No se puede repetir el mismo cargo en el jurado.')
+  }
+  return errors
+}
+
+function toInput(member: JuryDraft): AcademicJuryInput {
+  return {
+    id: member.id,
+    teacherId: Number(member.teacherId),
+    role: member.role,
+    resolutionClientId: member.resolutionClientId || null,
+  }
+}
+
+export function useJuryForm(detail: ExpedientDetail) {
+  const [members, setMembers] = useState<JuryDraft[]>(() => fromDetail(detail))
+  const add = () => {
+    setMembers((current) => [...current, {
+      key: crypto.randomUUID(),
+      id: null,
+      teacherId: '',
+      role: nextRole(current),
+      resolutionClientId: '',
+    }])
+  }
+  const remove = (key: string) => setMembers((current) => current.filter((member) => member.key !== key))
+  const update = (key: string, patch: Partial<JuryDraft>) => {
+    setMembers((current) => current.map((member) => (member.key === key ? { ...member, ...patch } : member)))
+  }
+  const validation = validate(members)
+  const isValid = validation.length === 0
+  const toRequest = (current: ExpedientDetail): AcademicRequest => {
+    const jury = members.length ? members.map(toInput) : null
+    return withJury(current, jury)
+  }
+  return { members, add, remove, update, validation, isValid, toRequest }
+}
