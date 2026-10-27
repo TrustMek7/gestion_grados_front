@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { AcademicRequest } from '../src/features/expedientes/api/academic-types'
+import type { ResolutionRequest, ResolutionResponse } from '../src/features/resoluciones/api/resolution-types'
 import type {
   CatalogTeacher,
   ExpedientDetail,
@@ -43,8 +44,8 @@ const teachers: CatalogTeacher[] = [
 const initialDetail: ExpedientDetail = {
   summary,
   resolutions: [
-    { id: 10, number: 'RES-001', date: '2026-03-01', type: 'Asesor', fileUrl: null },
-    { id: 11, number: 'RES-002', date: null, type: 'Jurado', fileUrl: null },
+    { id: 10, number: 'RES-001', date: '2026-03-01', type: 'Asesor', fileUrl: 'https://docs.test/res-001.pdf' },
+    { id: 11, number: 'RES-002', date: null, type: 'Jurado', fileUrl: 'https://docs.test/res-002.pdf' },
   ],
   advisor: {
     id: 5,
@@ -73,10 +74,12 @@ interface BackendState {
   academicCalls: AcademicRequest[]
   detailRequests: number
   failDetail: boolean
+  saveFailure: 'http' | 'network' | null
+  nextResolutionId: number
 }
 
 function createState(): BackendState {
-  return { detail: structuredClone(initialDetail), academicCalls: [], detailRequests: 0, failDetail: false }
+  return { detail: structuredClone(initialDetail), academicCalls: [], detailRequests: 0, failDetail: false, saveFailure: null, nextResolutionId: 12 }
 }
 
 function resolutionFor(body: AcademicRequest, clientId: string | null) {
@@ -91,7 +94,7 @@ function detailFromRequest(base: ExpedientDetail, body: AcademicRequest): Expedi
     number: resolution.number,
     date: resolution.date,
     type: resolution.type,
-    fileUrl: null,
+    fileUrl: base.resolutions.find((existing) => existing.id === resolution.id)?.fileUrl ?? null,
   }))
   const advisorResolution = resolutionFor(body, body.advisor?.resolutionClientId ?? null)
   const advisor = body.advisor ? {
@@ -168,9 +171,30 @@ async function installBackend(
       await route.fulfill({ json: teachers })
       return
     }
+    if (path === '/api/v1/resolutions' && request.method() === 'POST') {
+      const body = request.postDataJSON() as ResolutionRequest
+      const response: ResolutionResponse = { id: state.nextResolutionId++, ...body }
+      state.detail.resolutions.push({
+        id: response.id,
+        number: response.number,
+        date: response.resolutionDate,
+        type: response.resolutionType,
+        fileUrl: response.fileUrl,
+      })
+      await route.fulfill({ json: response })
+      return
+    }
     if (path === '/api/v1/expedients/1/academic' && request.method() === 'PUT') {
       const body = request.postDataJSON() as AcademicRequest
       state.academicCalls.push(body)
+      if (state.saveFailure === 'network') {
+        await route.abort()
+        return
+      }
+      if (state.saveFailure === 'http') {
+        await route.fulfill({ status: 500, json: { status: 500, error: 'Internal Server Error', message: 'Fallo simulado', validationErrors: {} } })
+        return
+      }
       state.detail = detailFromRequest(state.detail, body)
       await route.fulfill({ json: state.detail })
       return
@@ -204,7 +228,7 @@ test('guarda el asesor y preserva jurado, sorteos, defensa y resoluciones', asyn
   await expect(teacherSelects.nth(1)).toHaveValue('2')
 
   await teacherSelects.first().selectOption('4')
-  await page.getByLabel('Resolución (opcional)', { exact: true }).first().selectOption('resolution-11')
+  await page.getByLabel('Resolución de designación (opcional)', { exact: true }).selectOption('resolution-11')
   await page.getByLabel('Fecha de asignación (opcional)', { exact: true }).fill('2026-03-15')
   await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
 
@@ -270,16 +294,110 @@ test('sin ADMIN_GT la asignacion academica queda en solo lectura', async ({ page
   expect(state.academicCalls).toHaveLength(0)
 })
 
-test('las secciones de S9-10 muestran un estado neutro sin datos mock', async ({ page }) => {
+test('resoluciones y sorteos muestran datos del backend; sustentación conserva su placeholder', async ({ page }) => {
   const state = createState()
   await openExpedient(page, state, 'ADMIN_GT')
-  const sections = ['Resoluciones', 'Sorteos externos', 'Sustentación'] as const
-  for (const label of sections) {
-    await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: label, exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Sección aún no disponible', exact: true })).toBeVisible()
-    await expect(page.getByText('Esta sección se habilitará en una entrega posterior (S9-10).')).toBeVisible()
-  }
-  await expect(page.getByText('RES-001', { exact: true })).toHaveCount(0)
+  const nav = page.getByRole('navigation', { name: 'Secciones del expediente' })
+  await nav.getByRole('link', { name: 'Resoluciones', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Resoluciones del expediente' })).toBeVisible()
+  await expect(page.getByText('RES-001', { exact: true })).toBeVisible()
+  await nav.getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Resultados de sorteos externos' })).toBeVisible()
+  await expect(page.getByLabel('Fecha del sorteo 1')).toHaveValue('2026-04-01')
+  await nav.getByRole('link', { name: 'Sustentación', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sección aún no disponible', exact: true })).toBeVisible()
+})
+
+test('crea una resolución desde el detalle y actualiza la lista del expediente', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Resoluciones', exact: true }).click()
+  await page.getByRole('button', { name: 'Nueva resolución', exact: true }).click()
+  await page.getByLabel('Expediente', { exact: true }).selectOption('1')
+  await page.getByLabel('Número de resolución').fill('RES-DETALLE-003')
+  await page.getByLabel('Tipo de resolución').fill('Designación de asesor')
+  await page.getByLabel('URL del documento').fill('https://example.test/resolucion.pdf')
+  await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Resolución RES-DETALLE-003 registrada correctamente.')
+  await expect(page.getByText('RES-DETALLE-003', { exact: true })).toBeVisible()
+  expect(state.detail.resolutions.find((resolution) => resolution.number === 'RES-DETALLE-003')).toMatchObject({
+    id: 12,
+    type: 'Designación de asesor',
+    fileUrl: 'https://example.test/resolucion.pdf',
+  })
+})
+
+test('guarda un sorteo nuevo usando PUT /academic y conserva los IDs y datos existentes', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByLabel('Fecha del nuevo sorteo').fill('2026-05-01')
+  await page.getByLabel('Resolución del nuevo sorteo (opcional)').selectOption('resolution-10')
+  await page.getByRole('group', { name: 'Docentes seleccionados en el nuevo sorteo' }).getByLabel('Docente Cuatro').check()
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  const body = state.academicCalls[0]!
+  expect(body.resolutions.map((item) => item.id)).toEqual([10, 11])
+  expect(body.advisor?.id).toBe(5)
+  expect(body.advisor?.resolutionClientId).toBe('resolution-10')
+  expect(body.jury?.map((member) => member.id)).toEqual([6, 7])
+  expect(body.draws.map((draw) => draw.id)).toEqual([8, null])
+  expect(body.draws[0]?.teacherIds).toEqual([2])
+  expect(body.draws[1]).toEqual({ id: null, date: '2026-05-01', resolutionClientId: 'resolution-10', teacherIds: [4] })
+  expect(body.defense).toEqual({ date: '2026-09-20', result: 'Aprobado' })
+  expect(state.detail.resolutions.map((item) => [item.id, item.fileUrl])).toEqual([
+    [10, 'https://docs.test/res-001.pdf'],
+    [11, 'https://docs.test/res-002.pdf'],
+  ])
+})
+
+test('permite corregir la fecha heredada antes de reemplazar el agregado académico', async ({ page }) => {
+  const state = createState()
+  state.detail.draws[0]!.date = null
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  const save = page.getByRole('button', { name: 'Guardar sorteos', exact: true })
+  await expect(save).toBeDisabled()
+  await expect(page.getByRole('alert')).toContainText('sin fecha')
+  expect(state.academicCalls).toHaveLength(0)
+  await page.getByLabel('Fecha del sorteo 1').fill('2026-04-01')
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  expect(state.academicCalls[0]?.draws).toEqual([{ id: 8, date: '2026-04-01', resolutionClientId: 'resolution-11', teacherIds: [2] }])
+})
+
+test('sin ADMIN_GT no aparecen acciones para administrar resoluciones ni sorteos', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, null)
+  const nav = page.getByRole('navigation', { name: 'Secciones del expediente' })
+  await nav.getByRole('link', { name: 'Resoluciones', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Nueva resolución', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Editar resolución RES-001', exact: true })).toHaveCount(0)
+  await nav.getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Fecha del sorteo 1')).toBeDisabled()
+  expect(state.academicCalls).toHaveLength(0)
+})
+
+test('muestra errores HTTP y de red al guardar sorteos sin mostrar éxito ni cambiar el detalle', async ({ page }) => {
+  const state = createState()
+  state.saveFailure = 'http'
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByLabel('Fecha del sorteo 1').fill('2026-04-02')
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Fallo simulado')
+  await expect(page.getByText('Sorteos actualizados correctamente.', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Fecha del sorteo 1')).toHaveValue('2026-04-02')
+  expect(state.detail.draws[0]?.date).toBe('2026-04-01')
+  state.saveFailure = 'network'
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('No se pudo conectar con el servidor')
+  await expect(page.getByLabel('Fecha del sorteo 1')).toHaveValue('2026-04-02')
+  await expect(page.getByText('Sorteos actualizados correctamente.', { exact: true })).toHaveCount(0)
+  expect(state.detail.draws[0]?.date).toBe('2026-04-01')
 })
 
 test('muestra el error del detalle y permite reintentar', async ({ page }) => {

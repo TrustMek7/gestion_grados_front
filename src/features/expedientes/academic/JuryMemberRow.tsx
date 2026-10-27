@@ -66,7 +66,7 @@ export function JuryMemberRow({
             </option>
           ))}
         </SelectField>
-        <p className="text-xs text-muted" role="status">
+        <p className="text-xs text-muted">
           Vinculación actual: {member.resolutionClientId
             ? resolutions.find((resolution) => resolutionClientId(resolution.id) === member.resolutionClientId)?.number
               ?? 'resolución no incluida en el detalle'

@@ -62,7 +62,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
               </option>
             ))}
           </SelectField>
-          <p className="text-xs text-muted" role="status">
+          <p className="text-xs text-muted">
             Vinculación actual: {detail.advisor?.resolutionNumber ?? 'sin resolución'}.
             {' '}El vínculo se actualiza al guardar el asesor.
           </p>
