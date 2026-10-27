@@ -23,7 +23,7 @@ export function ReportsPage() {
 }
 
 function ReportView({ type }: { type: ReportType }) {
-  const { records } = useDossiers()
+  const { demoRecords: records, syncStatus } = useDossiers()
   const [filters, setFilters] = useState<ReportFilters>(emptyReportFilters)
   const [page, setPage] = useState(1)
   const [exporting, setExporting] = useState(false)
@@ -43,6 +43,7 @@ function ReportView({ type }: { type: ReportType }) {
   }
   return <div className="space-y-6">
     <PageHeader title="Reportes" description="Consultas administrativas y estadísticas de demostración UNSA." action={<Button disabled={exporting || !report.table.rows.length} onClick={exportExcel}><Download size={17} aria-hidden="true" />{exporting ? 'Generando Excel…' : 'Exportar a Excel (.xlsx)'}</Button>} />
+    {syncStatus === 'synced' && <p role="status" className="rounded-lg border border-info/30 bg-info-soft p-4 text-sm leading-6 text-info">Los reportes y exportaciones siguen usando la colección de demostración; aún no consultan los reportes del servidor.</p>}
     <nav aria-label="Tipos de reporte" className="flex flex-wrap gap-2 rounded-xl bg-brand-soft/40 p-2">{(Object.entries(reportTypes) as [ReportType, string][]).map(([key, label]) => <Link key={key} to={`?tipo=${key}`} aria-current={type === key ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium ${type === key ? 'bg-brand text-white' : 'text-muted hover:bg-white hover:text-brand'}`}>{label}</Link>)}</nav>
     <Card className="p-5 sm:p-6"><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><SelectField label={type === 'estadisticas' ? 'Año de ingreso' : type === 'docentes' ? 'Año de resolución' : type === 'sorteos' ? 'Año del sorteo' : 'Año de sustentación'} value={filters.year} onChange={(event) => filter('year', event.target.value)}><option value="">Todos los años</option>{reportYears(records).map((year) => <option key={year}>{year}</option>)}</SelectField><SelectField label="Escuela del expediente" value={filters.school} onChange={(event) => filter('school', event.target.value)}><option value="">Todas las escuelas</option>{schools.map((school) => <option key={school}>{school}</option>)}</SelectField>{type === 'docentes' ? <SelectField label="Docente" value={filters.teacher} onChange={(event) => filter('teacher', event.target.value)}><option value="">Todos los docentes</option>{mockTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</SelectField> : type !== 'sorteos' && <SelectField label="Modalidad" value={filters.modality} onChange={(event) => filter('modality', event.target.value)}><option value="">Todas las modalidades</option>{modalities.map((modality) => <option key={modality}>{modality}</option>)}</SelectField>}</div><div className="mt-4 flex justify-end"><Button variant="ghost" onClick={() => { setFilters(emptyReportFilters); setPage(1); setMessage(''); setError('') }}>Limpiar filtros</Button></div><p className="mt-3 text-xs leading-5 text-muted">{report.note}</p></Card>
     {message && <p role="status" className="rounded-lg bg-success-soft p-4 text-sm text-success">{message}</p>}
