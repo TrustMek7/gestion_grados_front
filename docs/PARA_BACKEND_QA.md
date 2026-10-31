@@ -284,5 +284,3 @@ Los 412/428 y 413/415 solo se agregan al implementar las ampliaciones del aparta
 Swagger debe describir Bearer JWT para las rutas protegidas, cuerpos de solicitud,
 respuestas de éxito/error y nulabilidad sin cambiar los contratos que ya consume
 frontend.
-
-
