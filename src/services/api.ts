@@ -3,7 +3,10 @@
  * Conecta con los endpoints bajo /api/v1 de Spring Boot (puerto 8080).
  */
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || 'http://localhost:8080/api/v1'
+import { apiBaseUrl } from '../shared/api/config'
+import { notifyAuthorizationFailure } from './auth-events'
+
+const API_BASE_URL = apiBaseUrl
 export const TOKEN_STORAGE_KEY = 'unsa.auth-token'
 
 export function isAutomatedTest(): boolean {
@@ -76,6 +79,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   })
 
   if (!response.ok) {
+    if (path !== '/auth/me') notifyAuthorizationFailure(response.status, token)
     let errorMsg = `Error HTTP ${response.status}`
     try {
       const errorData = await response.json()
@@ -323,20 +327,24 @@ export const expedientsApi = {
     }),
 }
 
+export interface DashboardMetrics {
+  total: number
+  active: number
+  observed: number
+  defended: number
+  statusDistribution: Record<string, number>
+  upcomingDefenses: BackendExpedientSummary[]
+  recentExpedients: BackendExpedientSummary[]
+  asOfDate?: string
+  timeZone?: string
+}
+
 export const dashboardApi = {
-  getMetrics: (year?: number | string, schoolId?: number | string) => {
+  getMetrics: (year?: number | string, schoolId?: number | string, signal?: AbortSignal) => {
     const params = new URLSearchParams()
     if (year && year !== 'all') params.append('year', String(year))
     if (schoolId && schoolId !== 'all') params.append('schoolId', String(schoolId))
     const query = params.toString() ? `?${params.toString()}` : ''
-    return request<{
-      distribution: Record<string, number>
-      observed: number
-      defended: number
-      active: number
-      total: number
-      upcoming: Array<unknown>
-      recent: Array<unknown>
-    }>(`/dashboard${query}`)
+    return request<DashboardMetrics>(`/dashboard${query}`, { signal })
   },
 }

@@ -1,0 +1,532 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Contrato QA de autenticación e Inicio",
+    "version": "1.0.0",
+    "description": "Responsable frontend: Paulo. Rutas existentes. El contrato objetivo agrega fecha/zona de corte y precisa reglas del dashboard; el frontend admite temporalmente la respuesta anterior sin esa metadata."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/auth/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "summary": "Validar usuario institucional registrado, activo y ADMIN_GT",
+        "responses": {
+          "200": {
+            "description": "Único resultado que permite abrir una sesión real",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                },
+                "example": {
+                  "id": 7,
+                  "email": "paulo@unsa.edu.pe",
+                  "fullName": "Paulo QA",
+                  "googleSubject": "google-subject",
+                  "role": "ADMIN_GT",
+                  "active": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin JWT, JWT inválido o vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Identidad válida sin autorización administrativa activa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogs/schools": {
+      "get": {
+        "operationId": "getSchools",
+        "summary": "Catálogo real de escuelas para filtros",
+        "responses": {
+          "200": {
+            "description": "Lista completa; vacía si no hay escuelas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/School"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin JWT, JWT inválido o vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Identidad válida sin autorización administrativa activa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "operationId": "getDashboard",
+        "summary": "Agregados completos y listas acotadas para el panel",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Año de inicio del expediente. Omitir para todos los años.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1900,
+              "maximum": 9999
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": false,
+            "description": "ID real de la escuela del graduando; omitir para todas.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mismos filtros y fecha de corte para todos los valores. Sin resultados: ceros, mapa y listas vacíos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin JWT, JWT inválido o vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Identidad válida sin autorización administrativa activa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Google ID token JWT"
+      }
+    },
+    "schemas": {
+      "AuthUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "role",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^[^\\s@]+@unsa\\.edu\\.pe$"
+          },
+          "fullName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "googleSubject": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "ADMIN_GT"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      },
+      "School": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "timestamp",
+          "status",
+          "error",
+          "message",
+          "validationErrors"
+        ],
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "validationErrors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ExpedientSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "graduateName",
+          "startDate"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "number": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "graduateId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "graduateName": {
+            "type": "string"
+          },
+          "documentNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "schoolId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "schoolName": {
+            "type": "string",
+            "nullable": true
+          },
+          "academicProgram": {
+            "type": "string",
+            "nullable": true
+          },
+          "modalityId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "modalityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "statusName": {
+            "type": "string",
+            "nullable": true
+          },
+          "researchTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "defenseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "defenseResult": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "degree": {
+            "type": "string",
+            "nullable": true
+          },
+          "observations": {
+            "type": "string",
+            "nullable": true
+          },
+          "studentCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "researchWorkId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "researchWorkType": {
+            "type": "string",
+            "nullable": true
+          },
+          "graduateFirstNames": {
+            "type": "string",
+            "nullable": true
+          },
+          "graduateLastNames": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedByName": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "required": [
+          "total",
+          "active",
+          "observed",
+          "defended",
+          "statusDistribution",
+          "upcomingDefenses",
+          "recentExpedients",
+          "asOfDate",
+          "timeZone"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Número de expedientes del conjunto filtrado completo."
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Propuesta a ratificar por PO: estados Registrado, En trámite y Observado. El backend actual incluye también Sustentado."
+          },
+          "observed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Estados cuya clasificación contiene observ, sin distinguir mayúsculas."
+          },
+          "defended": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Fecha de sustentación hasta asOfDate y resultado registrado distinto de Pendiente."
+          },
+          "statusDistribution": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Nombres reales de estados; suma igual a total. El estado nulo se representa por clave vacía."
+          },
+          "upcomingDefenses": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/ExpedientSummary"
+            },
+            "description": "Pendientes desde asOfDate inclusive; orden defenseDate ASC, id ASC."
+          },
+          "recentExpedients": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/ExpedientSummary"
+            },
+            "description": "Orden updatedAt DESC NULLS LAST, id DESC como desempate."
+          },
+          "asOfDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Campo solicitado al backend. El frontend admite temporalmente su ausencia."
+          },
+          "timeZone": {
+            "type": "string",
+            "enum": [
+              "America/Lima"
+            ],
+            "description": "Campo solicitado al backend. No usar la fecha UTC del contenedor como corte de negocio."
+          }
+        }
+      }
+    }
+  }
+}

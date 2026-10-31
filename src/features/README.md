@@ -3,9 +3,11 @@
 Cada módulo incorporará sus páginas, componentes, tipos y servicios específicos:
 autenticación, inicio, expedientes, docentes, reportes y administración.
 
-`auth/` contiene la pantalla de acceso y el contexto de sesión de demostración,
-con escenarios autorizado, denegado, error y vencimiento. Todo es local y simulado;
-no se conecta a Google ni al backend, ni define contratos de integración.
+`auth/` valida la sesión real mediante Google y GET /auth/me. Revalida al recargar
+y recuperar foco, maneja 401/403 y vencimiento, y limita la demostración al desarrollo.
+`dashboard/` consume GET /dashboard en sesión real y mantiene el escenario aislado
+de demostración para las pruebas existentes. Contrato e instrucciones en
+`docs/API_Y_PRUEBAS_PAULO.md`.
 
 `dashboard/` contiene el panel de inicio, la base ficticia inicial y sus componentes.
 `expedientes/` contiene listado, formulario, detalle, validaciones y contexto mock.

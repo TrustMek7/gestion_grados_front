@@ -1,90 +1,113 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './auth-context'
-import { clearMockSession, readMockSession, saveMockSession, sessionDuration } from './mock-session'
+import { clearMockSession, readMockSession, saveMockSession, sessionDuration, sessionKey } from './mock-session'
 import type { AuthState, LoginScenario } from './mock-session'
-import { authApi, clearStoredToken, setStoredToken } from '../../services/api'
+import { ApiError, authApi, getStoredToken, setStoredToken } from '../../services/api'
 import { decodeJwt } from '../../services/googleAuth'
+import { AUTH_FAILURE_EVENT } from '../../services/auth-events'
+import { isDemoAuthEnabled } from './auth-mode'
+
+function initialState(): AuthState {
+  if (getStoredToken()) return { status: 'authenticating' }
+  return isDemoAuthEnabled() ? readMockSession() : { status: 'anonymous' }
+}
+function storedExpiry(): number | undefined {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(sessionKey) || 'null')
+    return typeof value?.expiresAt === 'number' && Number.isFinite(value.expiresAt) ? value.expiresAt : undefined
+  } catch { return undefined }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>(readMockSession)
+  const [state, setState] = useState<AuthState>(initialState)
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const signOut = useCallback(() => {
+  const verification = useRef<AbortController | null>(null)
+  const revision = useRef(0)
+  const invalidate = useCallback((status: 'anonymous' | 'denied' | 'expired' | 'error') => {
+    revision.current += 1
+    verification.current?.abort()
     if (pending.current) clearTimeout(pending.current)
     pending.current = null
-    clearStoredToken()
     clearMockSession()
-    setState({ status: 'anonymous' })
+    setState({ status })
   }, [])
+  const signOut = useCallback(() => invalidate('anonymous'), [invalidate])
 
+  const verify = useCallback(async (token: string, deadline?: number) => {
+    const current = ++revision.current
+    verification.current?.abort()
+    const controller = new AbortController()
+    verification.current = controller
+    const timeout = setTimeout(() => controller.abort(), 8000)
+    try {
+      const profile = await authApi.me(controller.signal)
+      if (current !== revision.current) return
+      const jwtExpiry = decodeJwt(token).exp
+      const expiresAt = Math.min(Date.now() + sessionDuration, deadline ?? Infinity, typeof jwtExpiry === 'number' ? jwtExpiry * 1000 : Infinity)
+      if (expiresAt <= Date.now()) throw new ApiError(401, 'La sesión ha vencido.')
+      if (!profile || !Number.isSafeInteger(profile.id) || profile.id <= 0 || !profile.fullName?.trim() || !profile.email?.trim()
+        || !/^[^\s@]+@unsa\.edu\.pe$/i.test(profile.email.trim())
+        || profile.active !== true || profile.role !== 'ADMIN_GT') throw new ApiError(403, 'La cuenta no está autorizada para este módulo.')
+      const user = { name: profile.fullName, email: profile.email, role: profile.role }
+      saveMockSession(expiresAt, user, 'real')
+      setState({ status: 'authenticated', expiresAt, user, mode: 'real' })
+    } catch (error) {
+      if (current !== revision.current) return
+      clearMockSession()
+      setState({ status: error instanceof ApiError && error.status === 401 ? 'expired' : error instanceof ApiError && error.status === 403 ? 'denied' : 'error' })
+    } finally { clearTimeout(timeout) }
+  }, [])
   const signInWithGoogle = useCallback(async (credential: string) => {
     if (pending.current) clearTimeout(pending.current)
+    pending.current = null
+    clearMockSession()
     setState({ status: 'authenticating' })
-    try {
-      setStoredToken(credential)
-      const decoded = decodeJwt(credential)
-      let fullName = decoded.name || 'Usuario UNSA'
-      let email = decoded.email || 'usuario@unsa.edu.pe'
-      let role = 'ADMIN_GT'
-
-      const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 8000)
-      try {
-        const backendUser = await authApi.me(controller.signal)
-        if (backendUser) {
-          fullName = backendUser.fullName || fullName
-          email = backendUser.email || email
-          role = backendUser.role || role
-        }
-      } catch {
-        /* Si el backend no tiene endpoint o devuelve error temporal, usamos el perfil decodificado del JWT */
-      } finally {
-        clearTimeout(timeout)
-      }
-
-      const expiresAt = Date.now() + sessionDuration
-      const user = { name: fullName, email, role }
-      saveMockSession(expiresAt, user)
-      setState({ status: 'authenticated', expiresAt, user })
-    } catch {
-      clearStoredToken()
-      clearMockSession()
-      setState({ status: 'error' })
-    }
-  }, [])
-
+    setStoredToken(credential)
+    await verify(credential)
+  }, [verify])
   const signIn = useCallback((scenario: LoginScenario) => {
-    if (pending.current) return
+    if (!isDemoAuthEnabled() || pending.current) return
     clearMockSession()
     setState({ status: 'authenticating' })
     pending.current = setTimeout(() => {
       pending.current = null
-      if (scenario !== 'authorized') {
-        setState({ status: scenario })
-        return
-      }
+      if (scenario !== 'authorized') { setState({ status: scenario }); return }
       const expiresAt = Date.now() + sessionDuration
       saveMockSession(expiresAt)
-      setState({ status: 'authenticated', expiresAt })
+      setState({ status: 'authenticated', expiresAt, mode: 'demo' })
     }, 600)
   }, [])
-
-  useEffect(() => () => { if (pending.current) clearTimeout(pending.current) }, [])
-
+  useEffect(() => {
+    const token = getStoredToken()
+    // verify solo actualiza el estado tras la respuesta asíncrona de /auth/me.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (token) void verify(token, storedExpiry())
+    return () => {
+      revision.current += 1
+      verification.current?.abort()
+      if (pending.current) clearTimeout(pending.current)
+    }
+  }, [verify])
+  useEffect(() => {
+    const onFailure = (event: Event) => {
+      const { status, token } = (event as CustomEvent<{ status: number; token: string }>).detail
+      if (getStoredToken() === token) invalidate(status === 401 ? 'expired' : 'denied')
+    }
+    window.addEventListener(AUTH_FAILURE_EVENT, onFailure)
+    return () => window.removeEventListener(AUTH_FAILURE_EVENT, onFailure)
+  }, [invalidate])
   useEffect(() => {
     if (state.status !== 'authenticated') return
-    const expire = () => {
-      if (Date.now() >= state.expiresAt) {
-        clearMockSession()
-        setState({ status: 'expired' })
-      }
+    const check = () => {
+      if (Date.now() >= state.expiresAt) { invalidate('expired'); return }
+      const token = getStoredToken()
+      if (state.mode === 'real' && token) void verify(token, state.expiresAt)
     }
-    const timer = setTimeout(expire, Math.min(Math.max(0, state.expiresAt - Date.now()), 2_147_483_647))
-    window.addEventListener('focus', expire)
-    return () => { clearTimeout(timer); window.removeEventListener('focus', expire) }
-  }, [state])
-
+    const timer = setTimeout(() => invalidate('expired'), Math.min(Math.max(0, state.expiresAt - Date.now()), 2_147_483_647))
+    window.addEventListener('focus', check)
+    return () => { clearTimeout(timer); window.removeEventListener('focus', check) }
+  }, [state, verify, invalidate])
   return <AuthContext.Provider value={{ state, signIn, signInWithGoogle, signOut }}>{children}</AuthContext.Provider>
 }
 
