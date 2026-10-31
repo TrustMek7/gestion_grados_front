@@ -3,6 +3,8 @@
  * Campos opcionales del backend se tipan como `T | null`.
  */
 
+import type { JuryRole } from './academic-types'
+
 // Expediente
 export interface ExpedientRequest {
   number: string
@@ -59,6 +61,95 @@ export interface ResearchWorkRequest {
 
 export interface ResearchWorkResponse extends ResearchWorkRequest {
   id: number
+}
+
+// Docente para asignaciones
+export interface CatalogTeacher {
+  id: number
+  fullName: string
+  email: string | null
+  documentNumber: string | null
+}
+
+// Detalle de expediente (ExpedientApiModels.Summary / Detail)
+export interface ExpedientSummary {
+  id: number
+  number: string
+  startDate: string
+  graduateId: number
+  graduateName: string
+  documentNumber: string | null
+  schoolId: number | null
+  schoolName: string | null
+  academicProgram: string | null
+  modalityId: number | null
+  modalityName: string | null
+  statusId: number | null
+  statusName: string | null
+  researchTitle: string | null
+  defenseDate: string | null
+  defenseResult: string | null
+  updatedAt: string | null
+  researchWorkId: number | null
+  researchWorkType: string | null
+  graduateFirstNames: string | null
+  graduateLastNames: string | null
+  createdByName: string | null
+  updatedByName: string | null
+}
+
+export interface ExpedientResolution {
+  id: number
+  number: string
+  date: string | null
+  type: string | null
+  fileUrl: string | null
+}
+
+export interface ExpedientAdvisor {
+  id: number
+  teacherId: number
+  teacherName: string
+  resolutionId: number | null
+  resolutionNumber: string | null
+  assignedAt: string | null
+}
+
+export interface ExpedientJuryMember {
+  id: number
+  teacherId: number
+  teacherName: string
+  role: JuryRole
+  resolutionId: number | null
+  resolutionNumber: string | null
+}
+
+export interface ExpedientDrawTeacher {
+  teacherId: number
+  teacherName: string
+}
+
+export interface ExpedientDraw {
+  id: number
+  date: string | null
+  resolutionId: number | null
+  resolutionNumber: string | null
+  teachers: ExpedientDrawTeacher[]
+}
+
+export interface ExpedientDefense {
+  id: number
+  date: string | null
+  result: string | null
+}
+
+export interface ExpedientDetail {
+  summary: ExpedientSummary
+  resolutions: ExpedientResolution[]
+  advisor: ExpedientAdvisor | null
+  jury: ExpedientJuryMember[]
+  draws: ExpedientDraw[]
+  defense: ExpedientDefense | null
 }
 
 // Respuesta común de error de la API

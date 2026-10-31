@@ -71,7 +71,13 @@ async function parseJsonOrError(response: Response): Promise<ApiError | null> {
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(
+  method: string,
+  url: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  expectedSuccessStatus?: number
+): Promise<T> {
   const token = getAuthToken()
   const init: RequestInit = {
     method,
@@ -94,6 +100,13 @@ async function request<T>(method: string, url: string, body?: unknown, signal?: 
   notifyAuthorizationFailure(response.status, token ?? null)
   const apiError = await parseJsonOrError(response)
   if (apiError) throw apiError
+  if (expectedSuccessStatus !== undefined && response.status !== expectedSuccessStatus) {
+    throw new ApiError({
+      status: response.status,
+      error: 'UnexpectedResponse',
+      message: `El servidor respondió ${response.status} y no confirmó la operación.`,
+    })
+  }
 
   if (response.status === 204) return undefined as T
 
@@ -133,7 +146,7 @@ export function put<TResponse, TBody = unknown>(
 }
 
 export async function del(url: string, signal?: AbortSignal): Promise<void> {
-  await request<void>('DELETE', url, undefined, signal)
+  await request<void>('DELETE', url, undefined, signal, 204)
 }
 
 // Obtiene el token de autorización (JWT de Google o sesión activa).

@@ -70,6 +70,10 @@ No hay peticiones de datos, API ni contratos propuestos.
 
 ## Expedientes (mock)
 
+Esta sección describe exclusivamente la demostración local. Los expedientes con
+`backendId` usan el detalle y las secciones académicas reales descritas más abajo;
+no leen ni escriben el almacenamiento DEMO.
+
 - `/expedientes`: listado con búsqueda por número, graduando, código o título del
   trabajo; filtros combinados por escuela, año de ingreso, modalidad y estado.
 - `/expedientes/nuevo`: formulario de registro con campos obligatorios, número
@@ -106,6 +110,22 @@ básica conserva estas secciones y valida la cronología de sorteos y sustentaci
 Los registros de entregas anteriores se recuperan sin exigir información académica;
 sus fechas de sustentación se conservan. Los ejemplos Sustentado/Completado se
 interpretan como Aprobado mientras no se registre un resultado explícito.
+
+### Expedientes del backend (S9-10)
+
+- El detalle consume `GET /api/v1/expedients/{id}/detail`.
+- La sección de resoluciones muestra y administra registros del expediente con
+  `/api/v1/resolutions`; el borrado verifica sus vínculos y se bloquea si el
+  detalle no se puede comprobar o si la resolución está asociada.
+- Asesor y jurado pueden vincularse a resoluciones existentes al guardar.
+- La sección de sorteos registra resultados externos, docentes seleccionados,
+  fecha y resolución mediante `PUT /api/v1/expedients/{id}/academic`.
+- Ese PUT reemplaza el agregado académico completo. El front compone el payload
+  con los registros e IDs del detalle, y el backend conserva `fileUrl` de las
+  resoluciones existentes. No se envían registros DEMO. Fechas heredadas
+  ausentes bloquean el envío hasta que se completen.
+- Las acciones de escritura se muestran solo a `ADMIN_GT`. La sustentación y
+  aprobación de plan siguen fuera de esta entrega.
 
 ## Docentes (mock)
 

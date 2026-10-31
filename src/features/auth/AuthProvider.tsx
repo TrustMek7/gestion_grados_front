@@ -7,6 +7,7 @@ import { ApiError, authApi, getStoredToken, setStoredToken } from '../../service
 import { decodeJwt } from '../../services/googleAuth'
 import { AUTH_FAILURE_EVENT } from '../../services/auth-events'
 import { isDemoAuthEnabled } from './auth-mode'
+import { ADMIN_ROLE } from './roles'
 
 function initialState(): AuthState {
   if (getStoredToken()) return { status: 'authenticating' }
@@ -48,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (expiresAt <= Date.now()) throw new ApiError(401, 'La sesión ha vencido.')
       if (!profile || !Number.isSafeInteger(profile.id) || profile.id <= 0 || !profile.fullName?.trim() || !profile.email?.trim()
         || !/^[^\s@]+@unsa\.edu\.pe$/i.test(profile.email.trim())
-        || profile.active !== true || profile.role !== 'ADMIN_GT') throw new ApiError(403, 'La cuenta no está autorizada para este módulo.')
+        || profile.active !== true || profile.role !== ADMIN_ROLE) throw new ApiError(403, 'La cuenta no está autorizada para este módulo.')
       const user = { name: profile.fullName, email: profile.email, role: profile.role }
       saveMockSession(expiresAt, user, 'real')
       setState({ status: 'authenticated', expiresAt, user, mode: 'real' })
