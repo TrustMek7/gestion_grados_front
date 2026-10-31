@@ -54,7 +54,7 @@ export function JuryMemberRow({
           ))}
         </SelectField>
         <SelectField
-          label="Resolución (opcional)"
+          label={`Resolución de designación del integrante ${index + 1} (opcional)`}
           value={member.resolutionClientId}
           onChange={(event) => onChange({ resolutionClientId: event.target.value })}
           disabled={disabled}
@@ -66,6 +66,13 @@ export function JuryMemberRow({
             </option>
           ))}
         </SelectField>
+        <p className="text-xs text-muted">
+          Vinculación actual: {member.resolutionClientId
+            ? resolutions.find((resolution) => resolutionClientId(resolution.id) === member.resolutionClientId)?.number
+              ?? 'resolución no incluida en el detalle'
+            : 'sin resolución'}.
+          {' '}El vínculo se actualiza al guardar el jurado.
+        </p>
       </div>
     </div>
   )

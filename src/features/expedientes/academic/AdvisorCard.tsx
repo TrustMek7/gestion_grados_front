@@ -35,7 +35,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
         className="mt-4 space-y-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (isValid) void save(toRequest(detail), 'Asesor guardado correctamente.')
+          if (isValid) void save(() => toRequest(detail), 'Asesor guardado correctamente.')
         }}
       >
         <div className="grid gap-4 lg:grid-cols-2">
@@ -49,9 +49,8 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
             disabled={!canManage}
             errorMessage={fieldErrors['advisor.teacherId']}
           />
-          {/* TODO(S9-10): mover la gestión de resoluciones a su propia pantalla. */}
           <SelectField
-            label="Resolución (opcional)"
+            label="Resolución de designación (opcional)"
             value={values.resolutionClientId}
             onChange={(event) => update({ resolutionClientId: event.target.value })}
             disabled={!canManage}
@@ -63,6 +62,10 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
               </option>
             ))}
           </SelectField>
+          <p className="text-xs text-muted">
+            Vinculación actual: {detail.advisor?.resolutionNumber ?? 'sin resolución'}.
+            {' '}El vínculo se actualiza al guardar el asesor.
+          </p>
           <InputField
             label="Fecha de asignación (opcional)"
             type="date"
@@ -76,7 +79,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
             <Button
               variant="secondary"
               disabled={saving}
-              onClick={() => void save(withAdvisor(detail, null), 'Asesor eliminado correctamente.')}
+              onClick={() => void save(() => withAdvisor(detail, null), 'Asesor eliminado correctamente.')}
             >
               Quitar asesor
             </Button>

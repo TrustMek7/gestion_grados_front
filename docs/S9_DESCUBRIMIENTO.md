@@ -1,6 +1,6 @@
 # S9 · Fase 0 — Descubrimiento (S9-09 / S9-10)
 
-> **Estado:** S9-09 implementado en el front. `gestion_grados_back` no se modificó. Las secciones de resoluciones, sorteos y sustentación de expedientes del back quedan en placeholder S9-10.
+> **Estado:** S9-09 implementado en el front. S9-10 commits 1–7 implementan el CRUD de resoluciones, su integración al detalle y sorteos backend. Sustentación backend y aprobación de plan siguen pendientes. `gestion_grados_back` no se modificó.
 > **Fecha:** 2026-10-27
 > **Repo front:** `gestion_grados_front`
 > **Rama actual:** `feature/S9-09-registro-asesor-jurados`, creada desde `origin/develop`.
@@ -655,3 +655,35 @@ Ninguno para el alcance S9-09. Las dudas restantes de back/PO están en `docs/S9
 - `TeacherController`, `TeacherResponse`, `CatalogController`, `CatalogTeacherResponse`
 - `SecurityConfig`, `WebConfig`, `GlobalExceptionHandler`
 - `V1__initial_schema.sql`, `application.yaml`, `README.md`
+
+## 12. S9-10 · Integración frontend (commits 4–8)
+
+La página reutilizable de resoluciones también se integra al detalle del expediente
+backend. Permite crear, editar y borrar registros; antes de borrar consulta el detalle y
+bloquea la operación cuando hay vínculo con asesor, jurado o sorteo, o cuando no
+se puede verificar.
+
+Asesor y jurado muestran el vínculo de resolución actual y guardan la selección
+mediante el agregado académico. Los sorteos backend permiten editar fecha,
+resolución y docentes, agregar resultados y marcar eliminaciones explícitas.
+Las pantallas DEMO mantienen su implementación local y no envían IDs DEMO.
+
+`PUT /api/v1/expedients/{id}/academic` es un reemplazo total: listas omitidas
+eliminan sus filas; `advisor` o `defense` nulos también eliminan. Por eso las
+escrituras se componen desde el detalle cargado e incluyen resoluciones, asesor,
+jurado, sorteos y sustentación actuales con sus IDs. El backend deja intacto
+`fileUrl` para resoluciones conservadas. Si un sorteo o una sustentación heredada
+carece de fecha, el guardado se bloquea antes de enviar PUT hasta completar el
+dato. La fecha faltante de sustentación no tiene todavía un editor en esta entrega,
+por lo que bloquea de forma segura cualquier reemplazo académico que la afecte.
+El backend no expone control de versión; cambios concurrentes entre la
+lectura y el reemplazo no se pueden prevenir atómicamente desde el front.
+
+Las pruebas Playwright de `tests/s9-09-academic-backend.spec.ts` cubren el detalle,
+alta de resolución, guardado de sorteos, permisos, errores HTTP/red, preservación
+de IDs y `fileUrl`, y fechas heredadas faltantes. El contrato de sustentación se
+lee y preserva en `PUT /academic`; su interfaz sigue pendiente.
+
+Límites conocidos: no hay carga de archivos (solo `fileUrl`); la búsqueda de
+resoluciones y catálogos sigue siendo en cliente; el backend no brinda paginación
+ni control de concurrencia para el agregado académico.

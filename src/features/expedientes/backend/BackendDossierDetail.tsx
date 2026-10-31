@@ -10,9 +10,11 @@ import { canManageExpedients } from '../../auth/roles'
 import { useDossiers } from '../dossier-context'
 import type { Dossier } from '../types'
 import { BackendAssignmentSection } from '../academic/BackendAssignmentSection'
+import { BackendDrawSection } from '../academic/BackendDrawSection'
 import { BackendDetailNav } from './BackendDetailNav'
 import { BackendGeneralSection } from './BackendGeneralSection'
 import { BackendSectionPlaceholder } from './BackendSectionPlaceholder'
+import { BackendResolutionsSection } from './BackendResolutionsSection'
 import { isBackendSection } from './backend-sections'
 
 export function BackendDossierDetail({ backendId, record }: { backendId: number; record: Dossier }) {
@@ -53,7 +55,23 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
       {detail && section === 'asignaciones' && (
         <BackendAssignmentSection backendId={backendId} detail={detail} canManage={canManage} onSaved={handleSaved} />
       )}
-      {detail && section !== 'general' && section !== 'asignaciones' && <BackendSectionPlaceholder />}
+      {detail && section === 'resoluciones' && (
+        <BackendResolutionsSection
+          backendId={backendId}
+          detail={detail}
+          canManage={canManage}
+          onSaved={handleSaved}
+        />
+      )}
+      {detail && section === 'sorteos' && (
+        <BackendDrawSection
+          backendId={backendId}
+          detail={detail}
+          canManage={canManage}
+          onSaved={handleSaved}
+        />
+      )}
+      {detail && section !== 'general' && section !== 'asignaciones' && section !== 'resoluciones' && section !== 'sorteos' && <BackendSectionPlaceholder />}
     </div>
   )
 }

@@ -1,9 +1,40 @@
 import type {
   AcademicAdvisorInput,
+  AcademicDefenseInput,
+  AcademicDrawInput,
   AcademicJuryInput,
   AcademicRequest,
 } from '../api/academic-types'
-import type { ExpedientAdvisor, ExpedientDetail, ExpedientJuryMember } from '../api/api-types'
+import type {
+  ExpedientAdvisor,
+  ExpedientDefense,
+  ExpedientDetail,
+  ExpedientDraw,
+  ExpedientJuryMember,
+} from '../api/api-types'
+
+export class AcademicPreservationError extends Error {
+  declare entity: 'draw' | 'defense'
+  declare entityId: number | null
+
+  constructor(message: string, entity: 'draw' | 'defense', entityId: number | null = null) {
+    super(message)
+    this.name = 'AcademicPreservationError'
+    this.entity = entity
+    this.entityId = entityId
+  }
+}
+
+export function academicPreservationError(detail: ExpedientDetail): string | null {
+  const draw = detail.draws.find((item) => !item.date)
+  if (draw) {
+    return `El sorteo #${draw.id} no tiene fecha registrada. Corrige la fecha antes de guardar; no se modificó ningún dato.`
+  }
+  if (detail.defense && !detail.defense.date) {
+    return 'La sustentación registrada no tiene fecha. Corrige la fecha antes de guardar; no se modificó ningún dato.'
+  }
+  return null
+}
 
 export function resolutionClientId(id: number): string {
   return `resolution-${id}`
@@ -31,7 +62,40 @@ function juryInput(member: ExpedientJuryMember): AcademicJuryInput {
   }
 }
 
-export function academicRequestFromDetail(detail: ExpedientDetail): AcademicRequest {
+function drawInput(draw: ExpedientDraw): AcademicDrawInput {
+  if (!draw.date) {
+    throw new AcademicPreservationError(
+      `El sorteo #${draw.id} no tiene fecha registrada. Corrige la fecha antes de guardar; no se modificó ningún dato.`,
+      'draw',
+      draw.id
+    )
+  }
+  return {
+    id: draw.id,
+    date: draw.date,
+    resolutionClientId: optionalResolutionClientId(draw.resolutionId),
+    teacherIds: draw.teachers.map((teacher) => teacher.teacherId),
+  }
+}
+
+function defenseInput(defense: ExpedientDefense | null): AcademicDefenseInput | null {
+  if (!defense) return null
+  if (!defense.date) {
+    throw new AcademicPreservationError(
+      'La sustentación registrada no tiene fecha. Corrige la fecha antes de guardar; no se modificó ningún dato.',
+      'defense'
+    )
+  }
+  return { date: defense.date, result: defense.result }
+}
+
+export function academicRequestFromDetail(
+  detail: ExpedientDetail,
+  drawOverrides: readonly AcademicDrawInput[] = []
+): AcademicRequest {
+  const overridesById = new Map(
+    drawOverrides.flatMap((draw) => draw.id === null ? [] : [[draw.id, draw] as const])
+  )
   return {
     resolutions: detail.resolutions.map((item) => ({
       id: item.id,
@@ -42,15 +106,12 @@ export function academicRequestFromDetail(detail: ExpedientDetail): AcademicRequ
     })),
     advisor: detail.advisor ? advisorInput(detail.advisor) : null,
     jury: detail.jury.length ? detail.jury.map(juryInput) : null,
-    draws: detail.draws.map((item) => ({
-      id: item.id,
-      date: item.date ?? '',
-      resolutionClientId: optionalResolutionClientId(item.resolutionId),
-      teacherIds: item.teachers.map((teacher) => teacher.teacherId),
-    })),
-    defense: detail.defense?.date
-      ? { date: detail.defense.date, result: detail.defense.result }
-      : null,
+    draws: detail.draws.map((draw) => {
+      const override = overridesById.get(draw.id)
+      if (override) return override
+      return drawInput(draw)
+    }),
+    defense: defenseInput(detail.defense),
   }
 }
 
@@ -66,4 +127,11 @@ export function withJury(
   jury: AcademicJuryInput[] | null
 ): AcademicRequest {
   return { ...academicRequestFromDetail(detail), jury }
+}
+
+export function withDraws(
+  detail: ExpedientDetail,
+  draws: AcademicDrawInput[]
+): AcademicRequest {
+  return { ...academicRequestFromDetail(detail, draws), draws }
 }

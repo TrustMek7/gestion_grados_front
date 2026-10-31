@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, FolderOpen, LayoutDashboard, Settings, UsersRound } from 'lucide-react'
+import { ChartNoAxesCombined, FileText, FolderOpen, LayoutDashboard, Settings, UsersRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface ModuleDefinition {
@@ -14,6 +14,11 @@ export const modules: ModuleDefinition[] = [
     path: '/expedientes', label: 'Expedientes', icon: FolderOpen,
     description: 'Registro, consulta y seguimiento de los expedientes de grados y títulos.',
     sections: ['Datos del graduando y del trámite', 'Asesores, jurados y resoluciones', 'Sustentaciones y actualización del expediente'],
+  },
+  {
+    path: '/resoluciones', label: 'Resoluciones', icon: FileText,
+    description: 'Consulta de resoluciones registradas y su expediente asociado.',
+    sections: ['Búsqueda por número', 'Expediente asociado', 'Documento de referencia'],
   },
   {
     path: '/docentes', label: 'Docentes', icon: UsersRound,

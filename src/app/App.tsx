@@ -9,6 +9,7 @@ import { DossierProvider } from '../features/expedientes/DossierProvider'
 import { DossiersPage } from '../features/expedientes/DossiersPage'
 import { DossierDetailPage } from '../features/expedientes/DossierDetailPage'
 import { DossierFormPage } from '../features/expedientes/DossierFormPage'
+import { ResolutionsPage } from '../features/resoluciones/ResolutionsPage'
 import { TeachersPage } from '../features/docentes/TeachersPage'
 import { TeacherDetailPage } from '../features/docentes/TeacherDetailPage'
 import { ReportsPage } from '../features/reportes/ReportsPage'
@@ -29,6 +30,7 @@ export function App() {
               <Route path="expedientes/nuevo" caseSensitive element={<DossierFormPage />} />
               <Route path="expedientes/:id" element={<DossierDetailPage />} />
               <Route path="expedientes/:id/editar" element={<DossierFormPage />} />
+              <Route path="resoluciones" element={<ResolutionsPage />} />
               <Route path="docentes" element={<TeachersPage />} />
               <Route path="docentes/:id" element={<TeacherDetailPage />} />
               <Route path="reportes" element={<ReportsPage />} />

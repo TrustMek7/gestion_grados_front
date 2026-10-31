@@ -12,9 +12,16 @@ no se conecta a Google ni al backend, ni define contratos de integración.
 Los dos módulos consumen la colección de `DossierProvider`, persistida en la pestaña
 con `sessionStorage`. No hay contratos ni servicios HTTP.
 
-`expedientes/academic/` agrupa asesor, jurado, resoluciones, resultados de sorteos
-externos y sustentación. Sus vínculos usan identificadores estables del mock.
-Las referencias PDF guardan solo nombre y tamaño; no se conserva contenido.
+`expedientes/academic/` separa la experiencia DEMO de las secciones del detalle
+backend. Para `backendId`, asesor, jurado y sorteos usan `shared/api` y el contrato
+de reemplazo total `PUT /academic`; los componentes reconstruyen el agregado desde
+`ExpedientDetail` y preservan los IDs existentes. Fechas heredadas ausentes
+bloquean el reemplazo hasta completarlas. La sustentación backend continúa pendiente.
+
+`resoluciones/` provee el CRUD compartido por la página de resoluciones y el detalle
+backend. El borrado verifica asesor, jurado y sorteos; cualquier error de
+verificación impide ejecutar DELETE. En DEMO las referencias PDF guardan solo
+nombre y tamaño; no se conserva contenido.
 `docentes/` aporta el catálogo ficticio compartido, su consulta y el historial
 derivado de las designaciones de cada expediente (RF-GT-12). Incluye filtros por
 participación y año de resolución y enlaces a expedientes y resoluciones.
