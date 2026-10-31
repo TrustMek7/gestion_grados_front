@@ -15,6 +15,7 @@ import { formatDate, statusTone } from '../dashboard/dashboard-model'
 import { useDossiers } from './dossier-context'
 import { statusDescriptions, statusLifecycle, statuses } from './dossier-model'
 import type { DossierStatus } from '../dashboard/types'
+import { BackendDossierDetail } from './backend/BackendDossierDetail'
 
 function Datum({ label, children }: { label: string; children: ReactNode }) {
   return <div className="min-w-0"><dt className="text-xs text-muted">{label}</dt><dd className="mt-1.5 break-words text-sm font-medium">{children}</dd></div>
@@ -57,6 +58,7 @@ export function DossierDetailPage() {
   const section = sections.some(([key]) => key === params.get('seccion')) ? params.get('seccion') : 'general'
 
   if (!record) return <MissingDossier />
+  if (record.backendId !== undefined) return <BackendDossierDetail key={record.backendId} backendId={record.backendId} record={record} />
 
   async function handleUpdateStatus(e: FormEvent) {
     e.preventDefault()

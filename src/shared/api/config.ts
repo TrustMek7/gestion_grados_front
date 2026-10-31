@@ -11,6 +11,8 @@ export const api = {
   base: () => apiBaseUrl,
   expedients: () => `${api.base()}/expedients`,
   expedient: (id: number | string) => `${api.base()}/expedients/${id}`,
+  expedientDetail: (id: number | string) => `${api.expedient(id)}/detail`,
+  expedientAcademic: (id: number | string) => `${api.expedient(id)}/academic`,
   graduates: () => `${api.base()}/graduates`,
   graduate: (id: number | string) => `${api.base()}/graduates/${id}`,
   researchWorks: () => `${api.base()}/research-works`,
@@ -19,4 +21,5 @@ export const api = {
   schools: () => `${api.catalogs()}/schools`,
   modalities: () => `${api.catalogs()}/degree-modalities`,
   statuses: () => `${api.catalogs()}/expedient-statuses`,
+  teachers: () => `${api.catalogs()}/teachers`,
 }

@@ -281,36 +281,6 @@ export const expedientsApi = {
       body: JSON.stringify({ status, observations: observations || '' }),
     }),
 
-  updateAdvisor: (number: string, payload: { teacherId: number; resolutionNumber: string; assignedAt: string }) =>
-    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/advisor`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
-
-  updateJury: (
-    number: string,
-    payload: { resolutionNumber: string; members: Array<{ teacherId: number; role: string }> }
-  ) =>
-    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/jury`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
-
-  createDraw: (
-    number: string,
-    payload: { drawDate: string; resolutionNumber: string; teacherIds: number[] }
-  ) =>
-    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/draw`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  updateDefense: (number: string, payload: { defenseDate: string; result: string }) =>
-    request<ExpedientDetailData>(`/expedients/${encodeURIComponent(number)}/defense`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
-
   replaceAcademic: (id: number | string, payload: unknown) =>
     request<ExpedientDetailData>(`/expedients/${id}/academic`, {
       method: 'PUT',

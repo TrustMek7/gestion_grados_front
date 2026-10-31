@@ -5,6 +5,7 @@ import { clearMockSession, readMockSession, saveMockSession, sessionDuration } f
 import type { AuthState, LoginScenario } from './mock-session'
 import { authApi, clearStoredToken, setStoredToken } from '../../services/api'
 import { decodeJwt } from '../../services/googleAuth'
+import { ADMIN_ROLE } from './roles'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>(readMockSession)
@@ -26,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const decoded = decodeJwt(credential)
       let fullName = decoded.name || 'Usuario UNSA'
       let email = decoded.email || 'usuario@unsa.edu.pe'
-      let role = 'ADMIN_GT'
+      let role = ADMIN_ROLE
 
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 8000)
