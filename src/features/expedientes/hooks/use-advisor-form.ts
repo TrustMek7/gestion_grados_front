@@ -34,5 +34,6 @@ export function useAdvisorForm(detail: ExpedientDetail) {
       assignedAt: values.assignedAt || null,
     })
   }
-  return { values, update, isValid, toRequest }
+  const reset = (saved: ExpedientDetail) => setValues(initialValues(saved))
+  return { values, update, isValid, toRequest, reset }
 }

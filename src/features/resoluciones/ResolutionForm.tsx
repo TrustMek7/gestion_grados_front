@@ -77,7 +77,7 @@ export function ResolutionForm({
       )}
       <form noValidate onSubmit={submit} aria-busy={saving} className="mt-5 space-y-5">
         {summaryError && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{summaryError}</p>}
-        <div className="grid gap-5 sm:grid-cols-2">
+        <fieldset disabled={saving} className="grid gap-5 sm:grid-cols-2">
           {initial ? (
             <InputField label="Expediente" value={expedientLabel} readOnly disabled />
           ) : (
@@ -151,7 +151,7 @@ export function ResolutionForm({
             />
             <p className="mt-2 text-xs text-muted">Enlace opcional al documento. No se sube ningún archivo.</p>
           </div>
-        </div>
+        </fieldset>
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
           <Button type="submit" disabled={saving || noExpedients}>

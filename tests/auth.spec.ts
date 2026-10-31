@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-test('acceso mock, retorno a la ruta solicitada, recarga y cierre', async ({ page }, testInfo) => {
+test('acceso mock, retorno a la ruta solicitada, recarga y cierre', async ({ page, baseURL }, testInfo) => {
   const externalRequests: string[] = []
   page.on('request', (request) => {
-    if (!request.url().startsWith('http://127.0.0.1:4173') && !request.url().startsWith('data:')) externalRequests.push(request.url())
+    if (!request.url().startsWith(baseURL!) && !request.url().startsWith('data:')) externalRequests.push(request.url())
   })
   await page.goto('/expedientes')
   await expect(page).toHaveURL(/\/login$/)

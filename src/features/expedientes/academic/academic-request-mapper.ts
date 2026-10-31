@@ -133,5 +133,7 @@ export function withDraws(
   detail: ExpedientDetail,
   draws: AcademicDrawInput[]
 ): AcademicRequest {
-  return { ...academicRequestFromDetail(detail, draws), draws }
+  const keptIds = new Set(draws.map((draw) => draw.id))
+  const keptDetail = { ...detail, draws: detail.draws.filter((draw) => keptIds.has(draw.id)) }
+  return { ...academicRequestFromDetail(keptDetail, draws), draws }
 }

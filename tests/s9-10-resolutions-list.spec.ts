@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { adminProfile, prepareRealSession } from './real-session'
 import type { ResolutionResponse } from '../src/features/resoluciones/api/resolution-types'
 
 const summary = {
@@ -60,16 +61,13 @@ async function installBackend(page: Page, options: {
   resolutions?: ResolutionResponse[]
   failResolutions?: () => boolean
 }) {
-  await page.addInitScript(() => {
-    sessionStorage.setItem('unsa.e2e-backend', '1')
-    sessionStorage.setItem('unsa.auth-token', 'token-s9-10')
-    sessionStorage.setItem('unsa.mock-session', JSON.stringify({
-      expiresAt: Date.now() + 3_600_000,
-      user: { name: 'Admin S9', email: 'admin@unsa.edu.pe', role: 'ADMIN_GT' },
-    }))
-  })
+  await prepareRealSession(page)
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/auth/me') {
+      await route.fulfill({ json: adminProfile })
+      return
+    }
     if (path === '/api/v1/expedients/search') {
       await route.fulfill({ json: options.summaries ?? [summary] })
       return
@@ -105,7 +103,9 @@ test('lista resoluciones por fecha e ID descendente y resuelve el expediente por
 
   await expect(rows.nth(0).getByRole('link', { name: 'EXP-2026-001', exact: true })).toBeVisible()
   await expect(rows.nth(1).getByRole('link', { name: 'EXP-2026-001', exact: true })).toBeVisible()
-  await expect(rows.nth(2).getByRole('link', { name: 'Expediente #99', exact: true })).toBeVisible()
+  await expect(rows.nth(0).getByRole('link', { name: 'EXP-2026-001', exact: true })).toHaveAttribute('href', '/expedientes/EXP-2026-001')
+  await expect(rows.nth(2).getByText('Expediente #99', { exact: true })).toBeVisible()
+  await expect(rows.nth(2).getByRole('link')).toHaveCount(0)
   await expect(page.getByText(/1 resolución muestra el ID del expediente/)).toBeVisible()
 })
 
@@ -128,7 +128,8 @@ test('sin expedientes del servidor usa el ID de respaldo y no mezcla registros D
   await installBackend(page, { summaries: [], resolutions: [resolutions[0]!] })
   await page.goto('/resoluciones')
 
-  await expect(page.getByRole('link', { name: 'Expediente #1', exact: true })).toBeVisible()
+  await expect(page.getByText('Expediente #1', { exact: true })).toBeVisible()
+  await expect(page.locator('tbody').getByRole('link')).toHaveCount(0)
   await expect(page.getByText(/1 resolución muestra el ID del expediente/)).toBeVisible()
   await expect(page.getByText(/DEMO-/)).toHaveCount(0)
 })

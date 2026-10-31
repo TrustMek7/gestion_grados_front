@@ -1,26 +1,56 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, NetworkError } from '../../../shared/api/http-client'
 import { AcademicPreservationError } from '../academic/academic-request-mapper'
 import { replaceAcademic } from '../api/academic-service'
+import { getExpedientDetail } from '../api/expedients-service'
 import type { AcademicRequest } from '../api/academic-types'
 import type { ExpedientDetail } from '../api/api-types'
 
+type AcademicSection = 'advisor' | 'jury' | 'draws'
+const pending = new Set<number>()
+const listeners = new Map<number, Set<() => void>>()
+function notify(id: number) { listeners.get(id)?.forEach((listener) => listener()) }
+
 export function useAcademicSave(
   backendId: number,
+  baseline: ExpedientDetail,
+  section: AcademicSection,
   onSaved: (detail: ExpedientDetail) => void
 ) {
-  const [saving, setSaving] = useState(false)
+  // La base pertenece al borrador, no al último render provocado por otra sección.
+  const sectionBaseline = useRef(baseline[section])
+  const subscribe = useCallback((listener: () => void) => {
+    const group = listeners.get(backendId) ?? new Set<() => void>()
+    listeners.set(backendId, group)
+    group.add(listener)
+    return () => {
+      group.delete(listener)
+      if (group.size === 0) listeners.delete(backendId)
+    }
+  }, [backendId])
+  const saving = useSyncExternalStore(subscribe, () => pending.has(backendId), () => false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
-  const save = useCallback(async (buildRequest: () => AcademicRequest, message: string) => {
-    setSaving(true)
+  const save = useCallback(async (buildRequest: (latest: ExpedientDetail) => AcademicRequest, message: string) => {
+    if (pending.has(backendId)) return false
+    pending.add(backendId)
+    notify(backendId)
     setError('')
     setSuccess('')
     setFieldErrors({})
     try {
-      const saved = await replaceAcademic(backendId, buildRequest())
+      // /academic reemplaza todo el agregado. Conservar las otras secciones más recientes.
+      // El backend todavía necesita una versión/ETag para cerrar la carrera entre GET y PUT.
+      const latest = await getExpedientDetail(backendId)
+      if (latest.summary.id !== backendId) throw new Error('Detalle de otro expediente')
+      if (JSON.stringify(latest[section]) !== JSON.stringify(sectionBaseline.current)) {
+        setError('Esta sección cambió en el servidor. Recarga el expediente antes de guardar; tu borrador se conserva y no se envió ningún reemplazo.')
+        return false
+      }
+      const saved = await replaceAcademic(backendId, buildRequest(latest))
+      sectionBaseline.current = saved[section]
       onSaved(saved)
       setSuccess(message)
       return true
@@ -37,9 +67,10 @@ export function useAcademicSave(
       }
       return false
     } finally {
-      setSaving(false)
+      pending.delete(backendId)
+      notify(backendId)
     }
-  }, [backendId, onSaved])
+  }, [backendId, section, onSaved])
 
   return { save, saving, error, success, fieldErrors }
 }

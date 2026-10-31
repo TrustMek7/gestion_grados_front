@@ -42,7 +42,7 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
   const [newDate, setNewDate] = useState('')
   const [newResolution, setNewResolution] = useState('')
   const [newTeachers, setNewTeachers] = useState<number[]>([])
-  const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, (saved) => {
+  const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, detail, 'draws', (saved) => {
     onSaved(saved)
     setDrafts(draftsFromDetail(saved))
     setNewDate('')
@@ -77,11 +77,14 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
 
   function submit() {
     const nextDraws = requestWithNewDraw()
-    if (nextDraws.some((draw) => !draw.date)) return
-    void save(() => withDraws(detail, nextDraws), 'Sorteos actualizados correctamente.')
+    if (invalidDates || incompleteNewDraw || nextDraws.some((draw) => !draw.date)) return
+    void save((latest) => withDraws(latest, nextDraws), 'Sorteos actualizados correctamente.')
   }
 
   const missingDates = drafts.filter((draft) => !draft.removed && !draft.date).length
+  const invalidDates = [...drafts.filter((draft) => !draft.removed).map((draft) => draft.date), newDate]
+    .some((date) => date !== '' && (date < detail.summary.startDate || date > today()))
+  const incompleteNewDraw = !newDate && (newTeachers.length > 0 || newResolution !== '')
 
   return (
     <div className="space-y-6">
@@ -94,11 +97,11 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
         {drafts.length === 0 && <p className="mt-5 rounded-lg bg-canvas p-4 text-sm text-muted">No hay resultados de sorteos registrados.</p>}
         <div className="mt-5 space-y-5">
           {drafts.map((draft, index) => (
-            <fieldset key={draft.id} disabled={!canManage || saving || draft.removed} className={`rounded-lg border border-outline p-4 ${draft.removed ? 'opacity-60' : ''}`}>
+            <fieldset key={draft.id} disabled={!canManage || saving} className={`rounded-lg border border-outline p-4 ${draft.removed ? 'opacity-60' : ''}`}>
               <legend className="px-2 text-sm font-semibold">Sorteo {index + 1}{draft.removed ? ' · se eliminará al guardar' : ''}</legend>
               <div className="grid gap-4 md:grid-cols-2">
-                <InputField label={`Fecha del sorteo ${index + 1}`} type="date" min={detail.summary.startDate} max={today()} value={draft.date} onChange={(event) => updateDraft(draft.id, { date: event.target.value })} />
-                <SelectField label={`Resolución del sorteo ${index + 1} (opcional)`} value={draft.resolutionClientId} onChange={(event) => updateDraft(draft.id, { resolutionClientId: event.target.value })}>
+                <InputField disabled={draft.removed} label={`Fecha del sorteo ${index + 1}`} type="date" min={detail.summary.startDate} max={today()} value={draft.date} onChange={(event) => updateDraft(draft.id, { date: event.target.value })} />
+                <SelectField disabled={draft.removed} label={`Resolución del sorteo ${index + 1} (opcional)`} value={draft.resolutionClientId} onChange={(event) => updateDraft(draft.id, { resolutionClientId: event.target.value })}>
                   <option value="">Sin resolución</option>
                   {detail.resolutions.map((resolution) => <option key={resolution.id} value={resolutionClientId(resolution.id)}>{resolution.number}</option>)}
                 </SelectField>
@@ -122,8 +125,8 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
           <div className="mt-6 border-t border-outline pt-5">
             <h3 className="font-medium">Agregar resultado de sorteo</h3>
             <div className="mt-3 grid gap-4 md:grid-cols-2">
-              <InputField label="Fecha del nuevo sorteo" type="date" min={detail.summary.startDate} max={today()} value={newDate} onChange={(event) => setNewDate(event.target.value)} />
-              <SelectField label="Resolución del nuevo sorteo (opcional)" value={newResolution} onChange={(event) => setNewResolution(event.target.value)}>
+              <InputField disabled={saving} label="Fecha del nuevo sorteo" type="date" min={detail.summary.startDate} max={today()} value={newDate} onChange={(event) => setNewDate(event.target.value)} />
+              <SelectField disabled={saving} label="Resolución del nuevo sorteo (opcional)" value={newResolution} onChange={(event) => setNewResolution(event.target.value)}>
                 <option value="">Sin resolución</option>
                 {detail.resolutions.map((resolution) => <option key={resolution.id} value={resolutionClientId(resolution.id)}>{resolution.number}</option>)}
               </SelectField>
@@ -141,7 +144,9 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
             </fieldset>
           </div>
         )}
-        {canManage && <div className="mt-5 flex justify-end"><Button onClick={submit} disabled={saving || teachersLoading || missingDates > 0 || (newDate !== '' && newTeachers.length === 0)}>{saving ? 'Guardando…' : 'Guardar sorteos'}</Button></div>}
+        {canManage && <div className="mt-5 flex justify-end"><Button onClick={submit} disabled={saving || teachersLoading || missingDates > 0 || invalidDates || incompleteNewDraw || (newDate !== '' && newTeachers.length === 0)}>{saving ? 'Guardando…' : 'Guardar sorteos'}</Button></div>}
+        {invalidDates && <p role="alert" className="mt-3 text-sm text-warning">Las fechas de sorteo deben estar entre el inicio del expediente y hoy.</p>}
+        {incompleteNewDraw && <p role="alert" className="mt-3 text-sm text-warning">Completa la fecha del nuevo sorteo o limpia su selección antes de guardar.</p>}
         {missingDates > 0 && <p role="alert" className="mt-3 text-sm text-warning">Hay {missingDates} sorteo(s) heredado(s) sin fecha. Completa cada fecha antes de guardar; no se enviará el reemplazo académico mientras falte alguna.</p>}
       </Card>
     </div>

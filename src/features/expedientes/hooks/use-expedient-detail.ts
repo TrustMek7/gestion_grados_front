@@ -24,7 +24,7 @@ export function useExpedientDetail(id: number) {
   useEffect(() => {
     const controller = new AbortController()
     void getExpedientDetail(id, controller.signal)
-      .then((response) => setDetail(response))
+      .then((response) => { if (!controller.signal.aborted) setDetail(response) })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) setError(detailErrorMessage(cause))
       })
