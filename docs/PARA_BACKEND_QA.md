@@ -1,26 +1,13 @@
-# Entrega al equipo backend: autenticación, Inicio y S9
-
-Fecha: 31 de octubre de 2026. Responsable frontend: **Paulo**.
-Backend inspeccionado, sin modificar: `feat/expedient-unified-api`, commit
-`2e20770375eae202cfb31aff596fae002d132f01`.
-Contrastar estos hallazgos con la rama que realmente se desplegará en QA.
-
-Los PR frontend #7 (asesor/jurado) y #8 (resoluciones/sorteos) ya están fusionados
-en `develop`, en ese orden. La rama `feature/qa-autenticacion-inicio` incorpora
-esa base, autenticación estricta, dashboard real y correcciones de integración.
-No se ha integrado esta última rama ni desplegado `main`.
-
-## Instrucción para el LLM que implementará backend
-
 Revisa primero el código y las pruebas existentes. Implementa los ajustes de
 autorización, dashboard y metadatos descritos aquí reutilizando las rutas y DTO
-actuales. Trabaja en una rama feature desde el develop vigente y entrega un PR a
-develop, con migraciones y pruebas cuando correspondan. No hagas merge a main.
+actuales. Adapta la implementación a la arquitectura y al flujo de entrega del
+repositorio backend, con migraciones y pruebas cuando correspondan.
 No reconstruyas asesor/jurado/resoluciones/sorteos: ya existen. No cambies nombres
 de campos ni envuelvas los arrays en objetos sin coordinarlo con frontend.
 
-El contrato de autenticación/Inicio está detallado en
-`CONTRATO_AUTH_DASHBOARD.openapi.json`. Las reglas marcadas **PO** son propuestas
+Este archivo contiene el contrato y las instrucciones necesarios; no requiere
+adjuntar otro JSON. Actualiza Swagger/OpenAPI del backend a partir de los métodos,
+parámetros, esquemas y errores descritos aquí. Las reglas marcadas **PO** son propuestas
 de aceptación: registrar la decisión antes de cambiar el criterio de negocio.
 Las APIs de archivo y concurrencia del apartado final son **propuestas nuevas**,
 todavía no consumidas por el frontend. Separarlas de las correcciones compatibles.
@@ -82,9 +69,37 @@ Usar fixtures y JWT de prueba; no desactivar la cuenta real de Paulo.
 Los siete primeros campos ya existen. `asOfDate`/`timeZone` son adiciones
 solicitadas, compatibles: el frontend tolera su ausencia durante la transición.
 Las listas contienen `ExpedientApiModels.Summary`, no un DTO nuevo. El esquema
-completo está en el OpenAPI adjunto. No renombrarlas a distribution/upcoming/recent.
+se detalla a continuación. No renombrarlas a distribution/upcoming/recent.
 
-Filtros opcionales: year entero de cuatro dígitos = año de inicio del expediente;
+Contrato de `Summary` para ambas listas y para las consultas de expedientes:
+
+| Campo | Tipo JSON |
+| --- | --- |
+| id | Entero positivo. |
+| number | String. |
+| startDate | String fecha YYYY-MM-DD. |
+| graduateId | Entero positivo. |
+| graduateName | String. |
+| documentNumber | String o null. |
+| schoolId | Entero positivo o null. |
+| schoolName, academicProgram | String o null. |
+| modalityId, statusId | Entero positivo o null. |
+| modalityName, statusName, researchTitle | String o null. |
+| defenseDate | String fecha YYYY-MM-DD o null. |
+| defenseResult | String o null. |
+| updatedAt | String fecha/hora ISO 8601 o null; conservar el formato existente y documentar su zona. |
+| degree, observations, studentCode | String o null. |
+| researchWorkId | Entero positivo o null. |
+| researchWorkType, graduateFirstNames, graduateLastNames | String o null. |
+| createdByName, updatedByName | String o null. |
+
+El frontend requiere id, number, startDate y graduateName. Conservar los demás
+campos del DTO existente; no sustituir null por valores ficticios. Counts
+total/active/observed/defended y valores de statusDistribution: enteros no negativos.
+Las listas siempre son arrays, incluidos los resultados vacíos. asOfDate es fecha
+YYYY-MM-DD y timeZone es el string America/Lima.
+
+Filtros opcionales: year entero entre 1900 y 9999 = año de inicio del expediente;
 schoolId entero positivo = escuela del graduando. Omitir para todos. Aplicar
 ambos filtros a todos los conteos y listas; valores inválidos → 400.
 
@@ -237,18 +252,37 @@ sin romper las operaciones existentes y probar dos escrituras simultáneas.
   completo. Filtros/paginación servidor son una mejora de volumen, no una API
   ausente que impida empezar QA.
 
-Entregar PR a develop, contrato actualizado, decisiones pendientes explícitas,
+Entregar la implementación según el flujo del equipo backend, Swagger/OpenAPI
+actualizado, decisiones pendientes explícitas,
 comandos/resultados de pruebas de integración y perfil/configuración de QA
 sin secretos. El cierre requiere probar con API real, fixtures de autorización
 y datos conocidos; las pruebas Playwright con respuestas controladas verifican
 frontend y no acreditan por sí solas la implementación backend.
 
-## Mensaje breve para acompañar los archivos
+## 6. Contrato común de errores para Swagger y frontend
 
-> Equipo backend: adjunto PARA_BACKEND_QA.md y CONTRATO_AUTH_DASHBOARD.openapi.json.
-> Revisen primero lo existente: auth, dashboard y las APIs académicas ya están
-> implementadas. El documento separa ajustes comprobados, reglas por ratificar con
-> PO y propuestas nuevas. Implementen las correcciones compatibles con pruebas;
-> coordinen adjuntos/ETag antes de exigir cambios al cliente. Trabajen en feature
-> desde develop y entreguen PR a develop, sin merge a main. Incluyan los resultados
-> de pruebas y el contrato final para que frontend pueda validar QA.
+Content-Type: application/json. Usar el estado HTTP correspondiente, nunca 200
+para representar un rechazo. Esquema `ApiError`:
+
+```json
+{
+  "timestamp": "2026-10-31T15:00:00Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Revisa los datos enviados",
+  "validationErrors": {
+    "number": "El número es obligatorio"
+  }
+}
+```
+
+Campos obligatorios: timestamp (string fecha/hora), status (entero), error y
+message (strings), validationErrors (objeto campo → string; {} sin errores por
+campo). Publicar respuestas 400 validación, 401 autenticación, 403 autorización,
+404 recurso inexistente, 409 conflicto y 500 fallo interno donde correspondan.
+Los 412/428 y 413/415 solo se agregan al implementar las ampliaciones del apartado 4.
+Swagger debe describir Bearer JWT para las rutas protegidas, cuerpos de solicitud,
+respuestas de éxito/error y nulabilidad sin cambiar los contratos que ya consume
+frontend.
+
+
