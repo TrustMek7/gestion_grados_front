@@ -1,6 +1,11 @@
 # Reparto de integración y preparación para QA
 
-Fecha de revisión: 29 de octubre de 2026.
+Fecha de revisión: 31 de octubre de 2026.
+
+Actualización: PR #7 y PR #8 ya fusionados en develop; la rama de Paulo incorpora
+esa base, autenticación estricta, dashboard real y regresiones de integración.
+El pedido backend vigente está en `PARA_BACKEND_QA.md` y el OpenAPI 1.1.0.
+Los apartados siguientes conservan el reparto de responsabilidades y pendientes.
 
 La propuesta reparte seis frentes entre Paulo, Yamil y Joseph: dos por persona.
 Cuatro son módulos de negocio (Expedientes, Docentes, Reportes y Administración)
@@ -10,11 +15,11 @@ trabajo en ramas pendientes de integración.
 
 ## Base revisada y trabajo existente
 
-- Se ejecutó fetch en ambos repositorios, sin hacer checkout, pull, merge ni push.
-- Frontend: develop y origin/develop apuntan a 99affa7. El trabajo local sigue en
-  feature/s9-gestion-docente-expediente, con modificaciones sin commit ni push.
+- Frontend: origin/develop contiene los merges #7 (e4cf7a9) y #8 (50b44e9).
+  El trabajo local anterior en feature/s9-gestion-docente-expediente se preservó
+  sin resetearlo; la integración vigente se realizó en feature/qa-autenticacion-inicio.
 - La rama remota feature/S9-10-gestion-resoluciones contiene como ancestro la rama
-  feature/S9-09-registro-asesor-jurados. Sus cambios no están en develop.
+  feature/S9-09-registro-asesor-jurados. Ambas ya están integradas en develop.
 - S9-10 añade una pantalla independiente de Resoluciones. Para este reparto,
   Joseph la asume dentro del frente Expedientes y proceso académico. No se le
   asigna a otra persona como un trabajo duplicado.
@@ -40,9 +45,9 @@ el responsable equivalente de backend; no modifica el repositorio backend.
 
 Referencia funcional: RF-GT-20.
 
-Estado observado: Google Identity Services y GET /auth/me existen. AuthProvider
-continúa autenticando con el perfil decodificado y un rol administrativo por
-defecto cuando /auth/me falla. Esa recuperación debe corregirse antes de QA.
+Estado actual en la rama de Paulo: Google Identity Services y GET /auth/me
+reutilizados; eliminado el permiso por defecto. Las acciones de frontend de
+este apartado están implementadas y probadas. Queda validar backend/entorno QA.
 
 Frontend:
 
@@ -76,9 +81,9 @@ vencido no acceden. Cerrar sesión y volver atrás no recupera acceso. Un error 
 Es una vista resumen que utiliza datos de los requerimientos de expedientes,
 estados y sustentaciones; no constituye un requerimiento nuevo independiente.
 
-Estado observado: la página calcula indicadores desde DossierProvider, usa una
-fecha de demostración y textos de datos ficticios. GET /dashboard existe, pero
-la página no lo consume.
+Estado actual en la rama de Paulo: el panel real consume GET /dashboard y
+catálogos con carga/error/reintento y filtros. La demostración se limita al
+desarrollo. Las reglas de negocio aún requieren ratificación y comparación SQL/API.
 
 Frontend:
 
@@ -90,7 +95,7 @@ Frontend:
 - Actualizar los indicadores tras cambios relevantes o al regresar al panel.
 
 Backend ya disponible: respuesta con total, active, observed, defended,
-distribution, upcoming y recent.
+statusDistribution, upcomingDefenses y recentExpedients.
 
 Solicitud a backend/PO: acordar la definición de activo. Hoy el front cuenta
 Registrado, En trámite y Observado, mientras el backend cuenta todo lo que no sea
@@ -140,10 +145,9 @@ Backend ya disponible bajo /api/v1:
 
 Solicitudes a backend:
 
-1. F-GT-09.2: publicar carga y recuperación del documento de resolución. Solo existe
-   fileUrl de texto. Propuesta a acordar: POST /resolutions/{id}/file con multipart
-   y GET para descargarlo, o un servicio equivalente que persista el archivo,
-   devuelva su referencia y aplique autorización. Acordar formatos y tamaño máximo.
+1. F-GT-09.2: confirmar si la referencia fileUrl satisface el requerimiento o se
+   requiere adjunto administrado. La propuesta vigente PUT/GET
+   /resolutions/{id}/document está en PARA_BACKEND_QA.md; aún no es API implementada.
 2. Documentar un contrato principal de creación/edición, identificadores usados
    por cada ruta y ejemplos 201/200/400/404/409. Mantener la actualización atómica
    de graduando, expediente e investigación y la auditoría desde el usuario autenticado.

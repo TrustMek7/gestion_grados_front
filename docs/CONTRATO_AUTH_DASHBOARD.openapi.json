@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Contrato QA de autenticación e Inicio",
-    "version": "1.0.0",
-    "description": "Responsable frontend: Paulo. Rutas existentes. El contrato objetivo agrega fecha/zona de corte y precisa reglas del dashboard; el frontend admite temporalmente la respuesta anterior sin esa metadata."
+    "version": "1.1.0",
+    "description": "Revisado el 31/10/2026 tras integrar PR #7 y #8 de frontend. Responsable: Paulo. Las tres rutas ya existen; S9 no cambia sus nombres ni DTO. Contrato objetivo de QA: agrega fecha/zona de corte y propone reglas del dashboard para ratificar con PO. El frontend admite la respuesta anterior sin esa metadata. Ver PARA_BACKEND_QA.md para hallazgos, pruebas y propuestas de archivo/ETag separadas."
   },
   "servers": [
     {

@@ -1,8 +1,11 @@
 # Autenticación e Inicio de Paulo
 
-Implementación y revisión del 30 de octubre de 2026. Rama
+Implementación y revisión actualizada al 31 de octubre de 2026. Rama
 `feature/qa-autenticacion-inicio`, creada desde `develop` en un checkout separado.
 El trabajo S9 anterior permanece en su checkout. No se modificó código backend.
+Los PR #7 y #8 ya están en develop y se integraron a esta rama resolviendo
+los conflictos de AuthProvider y http-client. Para enviar al equipo backend,
+usar `PARA_BACKEND_QA.md` junto con el OpenAPI 1.1.0.
 
 ## Funciones frontend implementadas
 
@@ -172,10 +175,12 @@ Pruebas de interfaz/contrato y regresión:
 ```powershell
 npm run check
 $env:PLAYWRIGHT_CHANNEL='msedge'
+# Opcional si 4173 está ocupado:
+$env:PLAYWRIGHT_PORT='4183'
 npm run test:e2e
 ```
 
-Las pruebas levantan su propio Vite en 4173 y usan demostración o respuestas
+Las pruebas levantan su propio Vite en 4173 (o PLAYWRIGHT_PORT) y usan demostración o respuestas
 controladas según el caso. No requieren entrar a Google manualmente.
 
 Prueba integrada con el backend real:
@@ -238,9 +243,11 @@ Con el backend local actual y los datos de 2026:
 - Las tarjetas del frontend coincidieron con la API real. El frontend no corrigió
   ni ocultó por su cuenta las diferencias de reglas encontradas en backend.
 
-Se aprobaron lint/compilación y se verificaron 61 casos automáticos. En la última
-suite general pasaron 59; dos casos de red agotaron su presupuesto tras una pausa
-prolongada y el arranque frío. Ambos pasaron al repetirse por separado.
+Después de integrar S9 se aprobaron lint/compilación y los 97 casos de la suite
+general en una misma ejecución con Edge, puerto 4183. Los PR originales se
+verificaron por separado: 48 casos en #7 y 74 en #8. Las pruebas nuevas cubren
+intercambio de cargos, preservación de cambios ajenos, conflicto del borrador,
+guardados paralelos, eliminación de asesor y reversión/eliminación de sorteos.
 El límite total de cada test es ahora 90 segundos para incluir el arranque de
 Vite/Edge; las aserciones funcionales mantienen sus límites, incluido el de
 20 segundos para comprobar la alerta de timeout del catálogo.

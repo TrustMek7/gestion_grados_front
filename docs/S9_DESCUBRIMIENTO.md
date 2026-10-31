@@ -1,5 +1,10 @@
 # S9 · Fase 0 — Descubrimiento (S9-09 / S9-10)
 
+> Documento histórico del 27/10. Actualización 31/10: los PR #7 y #8 están en
+> develop. Autenticación y URL base ya se corrigieron en la rama de Paulo.
+> Usar `PARA_BACKEND_QA.md` para el estado/contrato vigente; los diagnósticos
+> iniciales que siguen no constituyen un pedido actual de implementación.
+
 > **Estado:** S9-09 implementado en el front. S9-10 commits 1–7 implementan el CRUD de resoluciones, su integración al detalle y sorteos backend. Sustentación backend y aprobación de plan siguen pendientes. `gestion_grados_back` no se modificó.
 > **Fecha:** 2026-10-27
 > **Repo front:** `gestion_grados_front`
