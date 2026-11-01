@@ -26,5 +26,5 @@ export function updateResolution(
 }
 
 export function deleteResolution(id: number, signal?: AbortSignal): Promise<void> {
-  return del(api.resolution(id), signal)
+  return del(api.resolution(id), signal, { expectStatus: [204] })
 }

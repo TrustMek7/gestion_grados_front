@@ -46,6 +46,7 @@ type ApiErrorPayload = {
 export interface RequestOptions {
   signal?: AbortSignal
   skipAuthFailure?: boolean
+  expectStatus?: number[]
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
@@ -109,6 +110,14 @@ async function request<T>(
   if (!options.skipAuthFailure) notifyAuthorizationFailure(response.status, token)
   const apiError = await parseJsonOrError(response)
   if (apiError) throw apiError
+
+  if (options.expectStatus && !options.expectStatus.includes(response.status)) {
+    throw new ApiError({
+      status: response.status,
+      error: 'UnexpectedResponse',
+      message: `El servidor respondió ${response.status} y no confirmó la operación.`,
+    })
+  }
 
   if (response.status === 204) return undefined as T
 
