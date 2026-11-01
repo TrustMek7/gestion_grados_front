@@ -21,6 +21,8 @@ const bypassExports = Object.values(
 
 const messages = {
   denied: { title: 'Acceso no autorizado', description: 'La cuenta no está registrada como personal administrativo activo y autorizado.' },
+  notFound: { title: 'Usuario no registrado', description: 'La cuenta de Google no está registrada en el sistema. Solicita el alta al administrador.' },
+  networkError: { title: 'Sin conexión con el servidor', description: 'No se pudo verificar tu cuenta. Revisa la conexión e intenta nuevamente.' },
   error: { title: 'No se pudo iniciar sesión', description: 'No pudimos validar el acceso. Revisa la conexión y vuelve a intentar.' },
   expired: { title: 'Tu sesión ha vencido', description: 'Inicia sesión nuevamente para continuar en la plataforma.' },
 }
@@ -42,7 +44,7 @@ export function LoginPage() {
   const [googleError, setGoogleError] = useState('')
   const pending = state.status === 'authenticating'
   const isBusy = pending || isPrompting
-  const message = state.status === 'denied' || state.status === 'error' || state.status === 'expired' ? messages[state.status] : null
+  const message = state.status === 'denied' || state.status === 'notFound' || state.status === 'networkError' || state.status === 'error' || state.status === 'expired' ? messages[state.status] : null
 
   useEffect(() => { document.title = `Acceso institucional | ${brand.acronym}` }, [])
 

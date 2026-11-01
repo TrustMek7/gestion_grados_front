@@ -6,7 +6,7 @@ export type AuthUser = {
 }
 
 export type AuthState =
-  | { status: 'anonymous' | 'authenticating' | 'denied' | 'error' | 'expired' }
+  | { status: 'anonymous' | 'authenticating' | 'denied' | 'notFound' | 'networkError' | 'error' | 'expired' }
   | { status: 'authenticated'; expiresAt: number; user?: AuthUser; mode: 'real' | 'demo'; isDemo: boolean }
 
 export const mockUser = { name: 'Administrativo de demostración', email: 'administrativo@demo.invalid' }

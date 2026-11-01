@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { AuthContext } from './auth-context'
 import { clearMockSession, readMockSession, saveMockSession, sessionDuration, sessionKey } from './mock-session'
 import type { AuthState, LoginScenario } from './mock-session'
-import { ApiError } from '../../shared/api/http-client'
+import { ApiError, NetworkError } from '../../shared/api/http-client'
 import { getStoredToken, setStoredToken } from '../../shared/api/session'
 import { AUTH_FAILURE_EVENT } from '../../shared/api/auth-events'
 import { decodeJwt } from '../../services/googleAuth'
@@ -60,7 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (current !== revision.current) return
       clearMockSession()
-      setState({ status: error instanceof ApiError && error.status === 401 ? 'expired' : error instanceof ApiError && error.status === 403 ? 'denied' : 'error' })
+      const status = error instanceof ApiError && error.status === 401 ? 'expired'
+        : error instanceof ApiError && error.status === 403 ? 'denied'
+          : error instanceof ApiError && error.status === 404 ? 'notFound'
+            : error instanceof NetworkError ? 'networkError' : 'error'
+      setState({ status })
     } finally { clearTimeout(timeout) }
   }, [])
   const signInWithGoogle = useCallback(async (credential: string) => {
