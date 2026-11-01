@@ -430,6 +430,73 @@ test('a las 23:30 de Lima rechaza mañana si el resultado no es Pendiente', asyn
   await expect(page.getByRole('button', { name: 'Guardar sustentación', exact: true })).toBeEnabled()
 })
 
+test('guarda los cuatro cargos y resolución nueva vinculada al jurado en un PUT', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByRole('button', { name: 'Agregar integrante', exact: true }).click()
+  await page.getByLabel('Docente *', { exact: true }).nth(3).selectOption('4')
+  await page.getByRole('button', { name: 'Agregar integrante', exact: true }).click()
+  await page.getByLabel('Docente *', { exact: true }).nth(4).selectOption('1')
+  await page.getByLabel('Resolución de designación del integrante 3 (opcional)', { exact: true }).selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva del integrante 3').fill('RES-JURY-NEW')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').nth(0).fill('2026-05-02')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').nth(0).fill('Jurado')
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Jurado guardado correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  const body = state.academicCalls[0]!
+  expect(body.jury?.map((member) => member.role)).toEqual(['PRESIDENTE', 'SECRETARIO', 'VOCAL', 'ACCESITARIO'])
+  const linkedClientId = body.jury?.[2]?.resolutionClientId
+  expect(linkedClientId).toMatch(/^new-jury-/)
+  expect(body.resolutions.at(-1)).toEqual({ id: null, clientId: linkedClientId, number: 'RES-JURY-NEW', date: '2026-05-02', type: 'Jurado' })
+  expect(state.nextResolutionId).toBe(12)
+  expect(body.advisor?.id).toBe(5)
+  expect(body.draws[0]?.id).toBe(8)
+  expect(body.defense?.date).toBe('2026-09-20')
+})
+
+test('guarda jurado vacío como null y conserva el resto del agregado', async ({ page }) => {
+  const state = createState()
+  state.detail.jury = []
+  await openAssignments(page, state, 'ADMIN_GT')
+  await expect(page.getByText('Puedes guardar el jurado vacío.')).toBeVisible()
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Jurado guardado correctamente.')
+  expect(state.academicCalls[0]?.jury).toBeNull()
+  expect(state.academicCalls[0]?.advisor?.id).toBe(5)
+  expect(state.academicCalls[0]?.draws[0]?.id).toBe(8)
+  expect(state.academicCalls[0]?.defense?.date).toBe('2026-09-20')
+})
+
+test('crea resoluciones nuevas y las vincula al sorteo existente y al nuevo en un PUT', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByLabel('Resolución del sorteo 1 (opcional)').selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva del sorteo 1').fill('RES-DRAW-OLD')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').nth(0).fill('2026-05-03')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').nth(0).fill('Sorteo')
+  await page.getByLabel('Fecha del nuevo sorteo').fill('2026-05-04')
+  await page.getByLabel('Resolución del nuevo sorteo (opcional)').selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva').nth(1).fill('RES-DRAW-NEW')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').nth(1).fill('2026-05-04')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').nth(1).fill('Sorteo')
+  await page.getByRole('group', { name: 'Docentes seleccionados en el nuevo sorteo' }).getByLabel('Docente Cuatro').check()
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  const body = state.academicCalls[0]!
+  expect(body.draws.map((draw) => [draw.id, draw.resolutionClientId])).toEqual([[8, 'new-draw-8'], [null, 'new-draw-new']])
+  expect(body.resolutions.slice(-2)).toEqual([
+    { id: null, clientId: 'new-draw-8', number: 'RES-DRAW-OLD', date: '2026-05-03', type: 'Sorteo' },
+    { id: null, clientId: 'new-draw-new', number: 'RES-DRAW-NEW', date: '2026-05-04', type: 'Sorteo' },
+  ])
+  expect(state.nextResolutionId).toBe(12)
+  expect(body.advisor?.id).toBe(5)
+  expect(body.jury?.map((member) => member.id)).toEqual([6, 7])
+  expect(body.defense?.date).toBe('2026-09-20')
+})
+
 test('crea una resolución desde el detalle y actualiza la lista del expediente', async ({ page }) => {
   const state = createState()
   await openExpedient(page, state, 'ADMIN_GT')
