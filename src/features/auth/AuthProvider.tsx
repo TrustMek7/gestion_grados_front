@@ -3,15 +3,19 @@ import type { ReactNode } from 'react'
 import { AuthContext } from './auth-context'
 import { clearMockSession, readMockSession, saveMockSession, sessionDuration, sessionKey } from './mock-session'
 import type { AuthState, LoginScenario } from './mock-session'
-import { ApiError, authApi, getStoredToken, setStoredToken } from '../../services/api'
+import { ApiError } from '../../shared/api/http-client'
+import { getStoredToken, setStoredToken } from '../../shared/api/session'
+import { AUTH_FAILURE_EVENT } from '../../shared/api/auth-events'
 import { decodeJwt } from '../../services/googleAuth'
-import { AUTH_FAILURE_EVENT } from '../../services/auth-events'
+import { getCurrentUser } from './api/auth-service'
 import { isDemoAuthEnabled } from './auth-mode'
 import { ADMIN_ROLE } from './roles'
 
 function initialState(): AuthState {
   if (getStoredToken()) return { status: 'authenticating' }
-  return isDemoAuthEnabled() ? readMockSession() : { status: 'anonymous' }
+  if (!isDemoAuthEnabled()) return { status: 'anonymous' }
+  const restored = readMockSession()
+  return restored.status === 'authenticated' && restored.mode === 'real' ? { status: 'anonymous' } : restored
 }
 function storedExpiry(): number | undefined {
   try {
@@ -42,17 +46,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     verification.current = controller
     const timeout = setTimeout(() => controller.abort(), 8000)
     try {
-      const profile = await authApi.me(controller.signal)
+      const profile = await getCurrentUser(controller.signal)
       if (current !== revision.current) return
       const jwtExpiry = decodeJwt(token).exp
       const expiresAt = Math.min(Date.now() + sessionDuration, deadline ?? Infinity, typeof jwtExpiry === 'number' ? jwtExpiry * 1000 : Infinity)
-      if (expiresAt <= Date.now()) throw new ApiError(401, 'La sesión ha vencido.')
+      if (expiresAt <= Date.now()) throw new ApiError({ status: 401, error: 'SessionExpired', message: 'La sesión ha vencido.' })
       if (!profile || !Number.isSafeInteger(profile.id) || profile.id <= 0 || !profile.fullName?.trim() || !profile.email?.trim()
         || !/^[^\s@]+@unsa\.edu\.pe$/i.test(profile.email.trim())
-        || profile.active !== true || profile.role !== ADMIN_ROLE) throw new ApiError(403, 'La cuenta no está autorizada para este módulo.')
+        || profile.active !== true || profile.role !== ADMIN_ROLE) throw new ApiError({ status: 403, error: 'Forbidden', message: 'La cuenta no está autorizada para este módulo.' })
       const user = { name: profile.fullName, email: profile.email, role: profile.role }
       saveMockSession(expiresAt, user, 'real')
-      setState({ status: 'authenticated', expiresAt, user, mode: 'real' })
+      setState({ status: 'authenticated', expiresAt, user, mode: 'real', isDemo: false })
     } catch (error) {
       if (current !== revision.current) return
       clearMockSession()
@@ -76,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (scenario !== 'authorized') { setState({ status: scenario }); return }
       const expiresAt = Date.now() + sessionDuration
       saveMockSession(expiresAt)
-      setState({ status: 'authenticated', expiresAt, mode: 'demo' })
+      setState({ status: 'authenticated', expiresAt, mode: 'demo', isDemo: true })
     }, 600)
   }, [])
   useEffect(() => {
