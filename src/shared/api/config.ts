@@ -1,4 +1,4 @@
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL
 
 if (!rawBaseUrl && !import.meta.env.DEV) {
   throw new Error('VITE_API_BASE_URL no está definido. Revisa tu archivo .env.')

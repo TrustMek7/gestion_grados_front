@@ -7,7 +7,7 @@ import { useAuth } from './auth-context'
 import type { ComponentType } from 'react'
 import type { LoginScenario } from './mock-session'
 import { GOOGLE_CLIENT_ID, loadGoogleScript } from '../../services/googleAuth'
-import { isAutomatedTest } from '../../services/api'
+import { isDemoAuthEnabled } from './auth-mode'
 
 interface BypassModuleExports {
   DevBypassButton?: ComponentType<{ disabled?: boolean }>
@@ -20,8 +20,8 @@ const bypassExports = Object.values(
 )[0]
 
 const messages = {
-  denied: { title: 'Acceso no autorizado', description: 'Esta cuenta de demostración no tiene permiso para acceder al módulo. Selecciona el escenario de acceso autorizado para continuar.' },
-  error: { title: 'No se pudo iniciar sesión', description: 'Se ha simulado un error de autenticación. Puedes volver a intentar con el escenario de acceso autorizado.' },
+  denied: { title: 'Acceso no autorizado', description: 'La cuenta no está registrada como personal administrativo activo y autorizado.' },
+  error: { title: 'No se pudo iniciar sesión', description: 'No pudimos validar el acceso. Revisa la conexión y vuelve a intentar.' },
   expired: { title: 'Tu sesión ha vencido', description: 'Inicia sesión nuevamente para continuar en la plataforma.' },
 }
 
@@ -38,6 +38,8 @@ export function LoginPage() {
   const [googleReady, setGoogleReady] = useState(false)
   const [isPrompting, setIsPrompting] = useState(false)
   const googleBtnRef = useRef<HTMLDivElement>(null)
+  const demoEnabled = isDemoAuthEnabled()
+  const [googleError, setGoogleError] = useState('')
   const pending = state.status === 'authenticating'
   const isBusy = pending || isPrompting
   const message = state.status === 'denied' || state.status === 'error' || state.status === 'expired' ? messages[state.status] : null
@@ -46,10 +48,10 @@ export function LoginPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search)
-    if (params.get('bypass') === 'true' && bypassExports?.executeDevBypass && bypassExports.isDevBypassAvailable?.()) {
+    if (demoEnabled && params.get('bypass') === 'true' && bypassExports?.executeDevBypass && bypassExports.isDevBypassAvailable?.()) {
       bypassExports.executeDevBypass('/expedientes')
     }
-  }, [location.search])
+  }, [location.search, demoEnabled])
 
   useEffect(() => {
     if (!isPrompting) return
@@ -61,7 +63,7 @@ export function LoginPage() {
 
   useEffect(() => {
     // Solo carga Google Identity Services en entorno real de navegador (no en test automatizado)
-    if (isAutomatedTest() || !GOOGLE_CLIENT_ID) return
+    if (demoEnabled || !GOOGLE_CLIENT_ID) return
     let mounted = true
     loadGoogleScript().then(() => {
       if (!mounted) return
@@ -89,9 +91,9 @@ export function LoginPage() {
         })
         setGoogleReady(true)
       }
-    }).catch(() => { /* Sin conexión a internet o bloqueador de scripts */ })
+    }).catch(() => { if (mounted) setGoogleError('No se pudo cargar el acceso con Google. Recarga la página para volver a intentar.') })
     return () => { mounted = false }
-  }, [signInWithGoogle])
+  }, [signInWithGoogle, demoEnabled])
 
   if (state.status === 'authenticated') return <Navigate to={returnPath(location.state)} replace />
 
@@ -116,6 +118,7 @@ export function LoginPage() {
           </div>}
 
           <div className="mt-7 space-y-3">
+            {googleError && <p role="alert" className="text-sm text-danger">{googleError}</p>}
             {/* Contenedor oficial de Google Identity Services con overlay de bloqueo anti-duplicados */}
             <div className={`relative flex justify-center w-full min-h-[44px] ${googleReady ? '' : 'hidden'}`}>
               <div
@@ -155,8 +158,10 @@ export function LoginPage() {
                   if (window.google?.accounts?.id) {
                     setIsPrompting(true)
                     window.google.accounts.id.prompt()
-                  } else {
+                  } else if (demoEnabled) {
                     signIn(scenario)
+                  } else {
+                    setGoogleError('El acceso con Google aún no está disponible. Recarga la página para volver a intentar.')
                   }
                 }}
               >
@@ -166,7 +171,7 @@ export function LoginPage() {
             )}
 
             {/* Bypass temporal para desarrollo y pruebas locales (ignorado en git) */}
-            {bypassExports?.DevBypassButton && (
+            {demoEnabled && bypassExports?.DevBypassButton && (
               <bypassExports.DevBypassButton disabled={isBusy} />
             )}
 
@@ -179,7 +184,7 @@ export function LoginPage() {
                     ? 'Acceso institucional UNSA mediante Google Identity Services.'
                     : !GOOGLE_CLIENT_ID
                       ? 'Configura VITE_GOOGLE_CLIENT_ID para habilitar el acceso con Google.'
-                      : 'Acceso simulado. No se conecta con Google ni utiliza una cuenta real.'}
+                      : demoEnabled ? 'Acceso simulado. No se conecta con Google ni utiliza una cuenta real.' : 'Cargando acceso institucional con Google…'}
             </p>
           </div>
 
@@ -190,7 +195,7 @@ export function LoginPage() {
             <p className="text-xs leading-5">El módulo está destinado al personal administrativo. Los estudiantes y docentes se registran como parte de los expedientes.</p>
           </div>
 
-          <details className="mt-6 border-t border-outline pt-5">
+          {demoEnabled && <details className="mt-6 border-t border-outline pt-5">
             <summary className="cursor-pointer text-xs font-medium text-brand">Escenarios de demostración</summary>
             <label htmlFor="login-scenario" className="mt-4 block text-xs font-medium text-muted">Resultado del acceso simulado</label>
             <select id="login-scenario" value={scenario} disabled={pending} onChange={(event) => setScenario(event.target.value as LoginScenario)} className="mt-2 min-h-11 w-full rounded-lg border border-outline bg-canvas px-3 text-sm disabled:opacity-50">
@@ -199,10 +204,10 @@ export function LoginPage() {
               <option value="error">Error de autenticación</option>
               <option value="expired">Sesión vencida</option>
             </select>
-          </details>
+          </details>}
         </div>
       </section>
-      <footer className="mt-6 flex max-w-120 items-start gap-2 text-xs leading-5 text-muted"><FlaskConical size={16} className="mt-0.5 shrink-0" aria-hidden="true" /><p>Prototipo de interfaz · UNSA<br />Los accesos y la sesión son de demostración.</p></footer>
+      <footer className="mt-6 flex max-w-120 items-start gap-2 text-xs leading-5 text-muted">{demoEnabled && <FlaskConical size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}<p>{demoEnabled ? 'Prototipo de interfaz · UNSA. Los accesos y la sesión son de demostración.' : 'UNSA · Acceso exclusivo para personal administrativo autorizado.'}</p></footer>
     </main>
   )
 }

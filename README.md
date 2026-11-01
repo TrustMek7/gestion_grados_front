@@ -272,8 +272,12 @@ abrir y recargar rutas directamente. No se ha realizado ningún despliegue.
 
 ## Variables de entorno
 
-`.env.example` documenta una URL propuesta del backend, todavía sin consumir.
-Cuando sea necesario, copiarlo a `.env.local` y ajustar los valores.
+`.env.example` documenta la URL del backend que consume el cliente HTTP.
+Copiarlo a `.env.local` y ajustar los valores del ambiente.
+`VITE_API_BASE_URL` tiene precedencia sobre `VITE_API_URL`; deben apuntar a la
+misma API mientras ambos nombres se mantengan por compatibilidad.
+`VITE_AUTH_MODE=real` fuerza el acceso real también en desarrollo; los builds
+de QA/producción siempre requieren validación de usuario mediante `/auth/me`.
 Todas las variables `VITE_*` son públicas en el navegador: no colocar
 contraseñas, claves privadas ni secretos OAuth/JWT.
 
@@ -285,3 +289,17 @@ y archivos de credenciales. Los mockups ya versionados se mantienen.
 
 Cada entrega se verifica y se detiene para que el responsable haga el commit
 y el push antes de autorizar la siguiente.
+
+## Autenticación e Inicio de Paulo
+
+El contrato de las APIs, cambios del frontend, hallazgos para backend y pasos
+manuales/automáticos se describen en
+[API y pruebas de Paulo](docs/API_Y_PRUEBAS_PAULO.md).
+El archivo [OpenAPI](docs/CONTRATO_AUTH_DASHBOARD.openapi.json) permite compartir
+los esquemas exactos con backend.
+
+`npm run qa:login` captura la sesión de la aplicación después del ingreso manual
+a Google. `npm run qa:auth:api -- --session` verifica la autorización del backend.
+`npm run qa:dashboard:db -- --year=2026 --ui` compara SQL, API y las tarjetas
+reales. Las comprobaciones reportan diferencias pendientes y devuelven código 1
+cuando el backend o el ambiente no cumplen las reglas acordadas.

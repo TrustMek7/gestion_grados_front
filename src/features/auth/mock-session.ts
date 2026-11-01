@@ -7,7 +7,7 @@ export type AuthUser = {
 
 export type AuthState =
   | { status: 'anonymous' | 'authenticating' | 'denied' | 'error' | 'expired' }
-  | { status: 'authenticated'; expiresAt: number; user?: AuthUser }
+  | { status: 'authenticated'; expiresAt: number; user?: AuthUser; mode?: 'real' | 'demo' }
 
 export const mockUser = { name: 'Administrativo de demostración', email: 'administrativo@demo.invalid' }
 export const sessionKey = 'unsa.mock-session'
@@ -23,12 +23,12 @@ export function readMockSession(): AuthState {
       return { status: 'expired' }
     }
     const user = 'user' in value && typeof value.user === 'object' && value.user !== null ? value.user as AuthUser : undefined
-    return { status: 'authenticated', expiresAt: value.expiresAt, user }
+    return { status: 'authenticated', expiresAt: value.expiresAt, user, mode: 'demo' }
   } catch { return { status: 'anonymous' } }
 }
 
-export function saveMockSession(expiresAt: number, user?: AuthUser) {
-  try { sessionStorage.setItem(sessionKey, JSON.stringify({ expiresAt, user })) } catch { /* Sin almacenamiento, la demo dura hasta recargar. */ }
+export function saveMockSession(expiresAt: number, user?: AuthUser, mode: 'real' | 'demo' = 'demo') {
+  try { sessionStorage.setItem(sessionKey, JSON.stringify({ expiresAt, user, mode })) } catch { /* Sin almacenamiento, la sesión dura hasta recargar. */ }
 }
 
 export function clearMockSession() {

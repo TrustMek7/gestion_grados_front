@@ -22,8 +22,11 @@ interface AdvisorCardProps {
 }
 
 export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, teachersLoading, teachersError, onRetryTeachers }: AdvisorCardProps) {
-  const { values, update, isValid, toRequest } = useAdvisorForm(detail)
-  const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, onSaved)
+  const { values, update, isValid, toRequest, reset } = useAdvisorForm(detail)
+  const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, detail, 'advisor', (saved) => {
+    reset(saved)
+    onSaved(saved)
+  })
 
   return (
     <Card className="p-5 sm:p-6">
@@ -35,7 +38,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
         className="mt-4 space-y-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (isValid) void save(() => toRequest(detail), 'Asesor guardado correctamente.')
+          if (isValid) void save(toRequest, 'Asesor guardado correctamente.')
         }}
       >
         <div className="grid gap-4 lg:grid-cols-2">
@@ -46,14 +49,14 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
             loading={teachersLoading}
             error={teachersError}
             onRetry={onRetryTeachers}
-            disabled={!canManage}
+            disabled={!canManage || saving}
             errorMessage={fieldErrors['advisor.teacherId']}
           />
           <SelectField
             label="Resolución de designación (opcional)"
             value={values.resolutionClientId}
             onChange={(event) => update({ resolutionClientId: event.target.value })}
-            disabled={!canManage}
+            disabled={!canManage || saving}
           >
             <option value="">Sin resolución</option>
             {detail.resolutions.map((resolution) => (
@@ -71,7 +74,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
             type="date"
             value={values.assignedAt}
             onChange={(event) => update({ assignedAt: event.target.value })}
-            disabled={!canManage}
+            disabled={!canManage || saving}
           />
         </div>
         {canManage && <div className="flex flex-wrap justify-end gap-2">
@@ -79,7 +82,7 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
             <Button
               variant="secondary"
               disabled={saving}
-              onClick={() => void save(() => withAdvisor(detail, null), 'Asesor eliminado correctamente.')}
+              onClick={() => void save((latest) => withAdvisor(latest, null), 'Asesor eliminado correctamente.')}
             >
               Quitar asesor
             </Button>

@@ -20,7 +20,7 @@ interface JuryCardProps {
 
 export function JuryCard({ backendId, detail, canManage, onSaved, teachers, teachersLoading, teachersError, onRetryTeachers }: JuryCardProps) {
   const { members, add, remove, update, validation, isValid, toRequest } = useJuryForm(detail)
-  const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, onSaved)
+  const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, detail, 'jury', onSaved)
 
   return (
     <Card className="p-5 sm:p-6">
@@ -55,7 +55,7 @@ export function JuryCard({ backendId, detail, canManage, onSaved, teachers, teac
         <Button variant="secondary" onClick={add} disabled={saving}>Agregar integrante</Button>
         <Button
           disabled={!isValid || saving}
-          onClick={() => void save(() => toRequest(detail), 'Jurado guardado correctamente.')}
+          onClick={() => void save(toRequest, 'Jurado guardado correctamente.')}
         >
           {saving ? 'Guardando…' : 'Guardar jurado'}
         </Button>

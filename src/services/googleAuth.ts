@@ -3,7 +3,7 @@
  * Permite iniciar sesión oficial con cuentas institucionales UNSA (@unsa.edu.pe).
  */
 
-import { isAutomatedTest } from './api'
+import { isDemoAuthEnabled } from '../features/auth/auth-mode'
 
 export const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ||
@@ -42,8 +42,8 @@ declare global {
 }
 
 export function loadGoogleScript(): Promise<void> {
-  return new Promise((resolve) => {
-    if (isAutomatedTest()) {
+  return new Promise((resolve, reject) => {
+    if (isDemoAuthEnabled()) {
       resolve()
       return
     }
@@ -65,11 +65,12 @@ export function loadGoogleScript(): Promise<void> {
     script.async = true
     script.defer = true
     script.onload = () => resolve()
+    script.onerror = () => reject(new Error('No se pudo cargar el acceso con Google.'))
     document.head.appendChild(script)
   })
 }
 
-export function decodeJwt(token: string): { email?: string; name?: string; sub?: string; picture?: string } {
+export function decodeJwt(token: string): { email?: string; name?: string; sub?: string; picture?: string; exp?: number } {
   try {
     const base64Url = token.split('.')[1]
     const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')

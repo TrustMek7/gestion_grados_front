@@ -1,3 +1,5 @@
+import { notifyAuthorizationFailure } from '../../services/auth-events'
+
 export class ApiError extends Error {
   declare status: number
   declare error: string
@@ -76,11 +78,12 @@ async function request<T>(
   signal?: AbortSignal,
   expectedSuccessStatus?: number
 ): Promise<T> {
+  const token = getAuthToken()
   const init: RequestInit = {
     method,
     headers: {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal,
@@ -94,6 +97,7 @@ async function request<T>(
     throw error
   }
 
+  notifyAuthorizationFailure(response.status, token ?? null)
   const apiError = await parseJsonOrError(response)
   if (apiError) throw apiError
   if (expectedSuccessStatus !== undefined && response.status !== expectedSuccessStatus) {
