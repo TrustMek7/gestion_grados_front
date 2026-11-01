@@ -39,9 +39,9 @@ export function BackendDefenseSection({ backendId, detail, canManage, onSaved }:
       {detail.defense && (confirmRemove ? <>
         <span className="self-center text-sm text-warning">¿Quitar la sustentación del expediente?</span>
         <Button variant="secondary" disabled={saving} onClick={() => setConfirmRemove(false)}>Cancelar</Button>
-        <Button disabled={saving} onClick={() => void save(() => withDefense(detail, null), 'Sustentación eliminada correctamente.')}>Confirmar eliminación</Button>
+        <Button disabled={saving} onClick={() => void save((latest) => withDefense(latest, null), 'Sustentación eliminada correctamente.')}>Confirmar eliminación</Button>
       </> : <Button variant="secondary" disabled={saving} onClick={() => setConfirmRemove(true)}>Quitar sustentación</Button>)}
-      <Button disabled={saving || !date || !validDate || result.length > 100} onClick={() => void save(() => withDefense(detail, { date, result: result.trim() || null }), 'Sustentación guardada correctamente.')}>{saving ? 'Guardando…' : 'Guardar sustentación'}</Button>
+      <Button disabled={saving || !date || !validDate || result.length > 100} onClick={() => void save((latest) => withDefense(latest, { date, result: result.trim() || null }), 'Sustentación guardada correctamente.')}>{saving ? 'Guardando…' : 'Guardar sustentación'}</Button>
     </div>}
     {detail.defense && !detail.defense.date && <p className="mt-3 text-sm text-warning">Esta sustentación heredada no tiene fecha; complétala aquí para poder guardar otras secciones académicas.</p>}
   </Card>

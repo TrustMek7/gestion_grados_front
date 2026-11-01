@@ -141,7 +141,7 @@ export function withDraws(
 
 export function withDefense(
   detail: ExpedientDetail,
-  defense: import('../api/academic-types').AcademicDefenseInput | null
+  defense: AcademicDefenseInput | null
 ): AcademicRequest {
   return { ...academicRequestFromDetail(detail, [], defense), defense }
 }
