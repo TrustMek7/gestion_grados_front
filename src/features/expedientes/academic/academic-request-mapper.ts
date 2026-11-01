@@ -91,7 +91,8 @@ function defenseInput(defense: ExpedientDefense | null): AcademicDefenseInput | 
 
 export function academicRequestFromDetail(
   detail: ExpedientDetail,
-  drawOverrides: readonly AcademicDrawInput[] = []
+  drawOverrides: readonly AcademicDrawInput[] = [],
+  defenseOverride?: AcademicDefenseInput | null
 ): AcademicRequest {
   const overridesById = new Map(
     drawOverrides.flatMap((draw) => draw.id === null ? [] : [[draw.id, draw] as const])
@@ -111,7 +112,7 @@ export function academicRequestFromDetail(
       if (override) return override
       return drawInput(draw)
     }),
-    defense: defenseInput(detail.defense),
+    defense: defenseOverride === undefined ? defenseInput(detail.defense) : defenseOverride,
   }
 }
 
@@ -136,4 +137,11 @@ export function withDraws(
   const keptIds = new Set(draws.map((draw) => draw.id))
   const keptDetail = { ...detail, draws: detail.draws.filter((draw) => keptIds.has(draw.id)) }
   return { ...academicRequestFromDetail(keptDetail, draws), draws }
+}
+
+export function withDefense(
+  detail: ExpedientDetail,
+  defense: import('../api/academic-types').AcademicDefenseInput | null
+): AcademicRequest {
+  return { ...academicRequestFromDetail(detail, [], defense), defense }
 }

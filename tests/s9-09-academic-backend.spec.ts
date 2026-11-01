@@ -370,7 +370,7 @@ test('sin ADMIN_GT no se abre la asignacion academica', async ({ page }) => {
   expect(state.academicCalls).toHaveLength(0)
 })
 
-test('resoluciones y sorteos muestran datos del backend; sustentación conserva su placeholder', async ({ page }) => {
+test('resoluciones, sorteos y sustentación muestran datos del backend', async ({ page }) => {
   const state = createState()
   await openExpedient(page, state, 'ADMIN_GT')
   const nav = page.getByRole('navigation', { name: 'Secciones del expediente' })
@@ -381,7 +381,22 @@ test('resoluciones y sorteos muestran datos del backend; sustentación conserva 
   await expect(page.getByRole('heading', { name: 'Resultados de sorteos externos' })).toBeVisible()
   await expect(page.getByLabel('Fecha del sorteo 1')).toHaveValue('2026-04-01')
   await nav.getByRole('link', { name: 'Sustentación', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Sección aún no disponible', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sustentación', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Fecha de sustentación')).toHaveValue('2026-09-20')
+})
+
+test('guarda sustentación con payload completo y recarga el detalle del servidor', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sustentación', exact: true }).click()
+  await page.getByLabel('Fecha de sustentación').fill('2026-10-01')
+  await page.getByLabel('Resultado (opcional)').fill('Pendiente')
+  await page.getByRole('button', { name: 'Guardar sustentación', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sustentación guardada correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  expect(state.academicCalls[0]?.defense).toEqual({ date: '2026-10-01', result: 'Pendiente' })
+  expect(state.academicCalls[0]?.advisor?.id).toBe(5)
+  expect(state.academicCalls[0]?.jury?.map((member) => member.id)).toEqual([6, 7])
 })
 
 test('crea una resolución desde el detalle y actualiza la lista del expediente', async ({ page }) => {
