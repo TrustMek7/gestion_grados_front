@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { mockUser } from '../auth/mock-session'
@@ -54,17 +54,24 @@ export function DossierProvider({ children }: { children: ReactNode }) {
   const [catalogAttempt, setCatalogAttempt] = useState(0)
   const [syncError, setSyncError] = useState('')
 
-  const searchParams = new URLSearchParams(location.search)
-  const schoolName = searchParams.get('escuela')
-  const modalityName = searchParams.get('modalidad')
-  const statusName = searchParams.get('estado')
-  const backendFilters = {
-    ...(searchParams.get('q')?.trim() ? { search: searchParams.get('q')!.trim() } : {}),
-    ...(schoolName && catalogs.schools.find((item) => item.name === schoolName) ? { schoolId: catalogs.schools.find((item) => item.name === schoolName)!.id } : {}),
-    ...(modalityName && catalogs.modalities.find((item) => item.name === modalityName) ? { modalityId: catalogs.modalities.find((item) => item.name === modalityName)!.id } : {}),
-    ...(statusName && catalogs.statuses.find((item) => item.name === statusName) ? { statusId: catalogs.statuses.find((item) => item.name === statusName)!.id } : {}),
-    ...(searchParams.get('anio')?.match(/^\d{4}$/) ? { year: Number(searchParams.get('anio')) } : {}),
-  }
+  const backendFilters = useMemo(() => {
+    const searchParams = new URLSearchParams(location.search)
+    const schoolName = searchParams.get('escuela')
+    const modalityName = searchParams.get('modalidad')
+    const statusName = searchParams.get('estado')
+    const school = catalogs.schools.find((item) => item.name === schoolName)
+    const modality = catalogs.modalities.find((item) => item.name === modalityName)
+    const status = catalogs.statuses.find((item) => item.name === statusName)
+    const year = searchParams.get('anio')
+    const search = searchParams.get('q')?.trim()
+    return {
+      ...(search ? { search } : {}),
+      ...(school ? { schoolId: school.id } : {}),
+      ...(modality ? { modalityId: modality.id } : {}),
+      ...(status ? { statusId: status.id } : {}),
+      ...(year && /^\d{4}$/.test(year) ? { year: Number(year) } : {}),
+    }
+  }, [location.search, catalogs.schools, catalogs.modalities, catalogs.statuses])
 
   useEffect(() => {
     if (!canSync) return
@@ -85,7 +92,7 @@ export function DossierProvider({ children }: { children: ReactNode }) {
         setSyncStatus('offline')
       })
     return () => { active = false }
-  }, [attempt, canSync, location.search, catalogs.schools, catalogs.modalities, catalogs.statuses])
+  }, [attempt, canSync, backendFilters])
 
   useEffect(() => {
     if (!canSync) return

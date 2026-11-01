@@ -201,10 +201,13 @@ test('cambia el estado contra PATCH /status y refleja el resumen devuelto', asyn
 
   await page.getByRole('link', { name: 'EXP-2026-001', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Cambiar estado' })).toBeVisible()
+  const searchCountBeforePatch = expedientRequests(requests).filter((request) => request.method === 'GET' && request.path === '/api/v1/expedients/search').length
   await page.getByLabel('Nuevo estado').selectOption({ label: 'Observado' })
   await page.getByRole('button', { name: 'Confirmar cambio' }).click()
 
   await expect(page.getByRole('status')).toContainText('Estado actualizado a «Observado».')
+  await expect(page.getByRole('definition').filter({ hasText: 'Observado' })).toBeVisible()
+  await expect.poll(() => expedientRequests(requests).filter((request) => request.method === 'GET' && request.path === '/api/v1/expedients/search').length).toBeGreaterThan(searchCountBeforePatch)
   const patch = expedientRequests(requests).find((request) => request.method === 'PATCH')
   expect(patch?.path).toBe('/api/v1/expedients/1/status')
   expect(patch?.body).toEqual({ statusId: 3 })
