@@ -10,34 +10,14 @@ import type { DossierStatus } from '../dashboard/types'
 import { validateAcademic } from './academic/academic-model'
 import { reviewImport } from '../administracion/import-model'
 import type { ImportBatch, ImportRow } from '../administracion/import-model'
-import { expedientsApi, getStoredToken, isAutomatedTest, isBackendSyncEnabled } from '../../services/api'
+import { searchExpedients, updateExpedientStatus } from './api/expedients-service'
+import { getStoredToken, isAutomatedTest, isBackendSyncEnabled } from '../../shared/api/session'
 import { useAuth } from '../auth/auth-context'
 import { summariesToDossiers } from './backend-mapper'
 
 /** Consulta `/expedients/search` (una sola petición). Lanza si el servidor no responde. */
 async function fetchBackendDossiers() {
-  return summariesToDossiers(await expedientsApi.search())
-}
-
-const schoolIdMap: Record<string, number> = {
-  'Administración': 1,
-  'Economía': 2,
-  'Educación': 3,
-  'Ingeniería Civil': 4,
-  'Ingeniería de Sistemas': 5,
-}
-
-const modalityIdMap: Record<string, number> = {
-  'Tesis': 1,
-  'Artículo de investigación': 2,
-}
-
-const statusIdMap: Record<string, number> = {
-  'Registrado': 1,
-  'En trámite': 2,
-  'Observado': 3,
-  'Sustentado': 4,
-  'Completado': 5,
+  return summariesToDossiers(await searchExpedients())
 }
 
 export function DossierProvider({ children }: { children: ReactNode }) {
@@ -116,36 +96,6 @@ export function DossierProvider({ children }: { children: ReactNode }) {
     const next = previous ? records.map((item) => (item.id === previousId ? record : item)) : [record, ...records]
     persist(next)
 
-    if (!isAutomatedTest()) {
-      void (async () => {
-        try {
-          const payload = {
-            number: record.id,
-            startDate: record.openedAt,
-            degree: record.degree || 'Título profesional',
-            modalityId: modalityIdMap[record.modality] || 1,
-            statusId: statusIdMap[record.status] || 1,
-            observations: record.observations || '',
-            graduate: {
-              fullName: record.graduate,
-              documentNumber: record.studentCode?.match(/^\d+$/) ? record.studentCode : null,
-              studentCode: record.studentCode || null,
-              schoolId: schoolIdMap[record.school] || 5,
-              academicProgram: record.program || null,
-            },
-            research: record.research ? { title: record.research } : null,
-          }
-          if (previousId) {
-            await expedientsApi.update(previousId, payload)
-          } else {
-            await expedientsApi.create(payload)
-          }
-        } catch (err) {
-          console.warn('[DossierProvider] Error al guardar expediente en backend:', err)
-        }
-      })()
-    }
-
     return { ok: true, id: record.id }
   }
 
@@ -174,7 +124,7 @@ export function DossierProvider({ children }: { children: ReactNode }) {
     let backendNote: string | undefined = undefined
     if (!isAutomatedTest()) {
       try {
-        await expedientsApi.updateStatus(id, nextStatus, observations)
+        await updateExpedientStatus(id, nextStatus, observations)
         backendSynced = true
         backendNote = undefined
       } catch (err: unknown) {

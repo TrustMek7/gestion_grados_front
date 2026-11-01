@@ -1,4 +1,4 @@
-import type { BackendExpedientSummary } from '../../services/api'
+import type { ExpedientSummary } from './api/api-types'
 import { defenseResults } from './academic/types'
 import { degrees, modalities, sanitizeDossier, schools, statuses } from './dossier-model'
 import type { Dossier } from './types'
@@ -21,7 +21,7 @@ function defenseResult(value: string | null) {
  * Devuelve `null` si falta escuela, modalidad o estado, o si su nombre no está en el catálogo del front:
  * el modelo local no puede representarlos y es mejor no mostrarlos que inventarlos.
  */
-export function summaryToDossier(summary: BackendExpedientSummary): Dossier | null {
+export function summaryToDossier(summary: ExpedientSummary): Dossier | null {
   const school = oneOf(schools, summary.schoolName)
   const modality = oneOf(modalities, summary.modalityName)
   const status = oneOf(statuses, summary.statusName)
@@ -47,7 +47,7 @@ export function summaryToDossier(summary: BackendExpedientSummary): Dossier | nu
   })
 }
 
-export function summariesToDossiers(summaries: BackendExpedientSummary[]) {
+export function summariesToDossiers(summaries: ExpedientSummary[]) {
   const records: Dossier[] = []
   let skipped = 0
   for (const summary of summaries) {

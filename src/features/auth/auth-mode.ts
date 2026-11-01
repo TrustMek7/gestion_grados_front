@@ -1,4 +1,4 @@
-import { isAutomatedTest, isBackendSyncEnabled } from '../../services/api'
+import { isAutomatedTest, isBackendSyncEnabled } from '../../shared/api/session'
 
 /** QA and production use real auth. Demo is confined to development and isolated UI tests. */
 export function isDemoAuthEnabled(): boolean {
