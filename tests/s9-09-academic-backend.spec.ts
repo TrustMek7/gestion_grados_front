@@ -324,6 +324,22 @@ test('guarda el asesor y preserva jurado, sorteos, defensa y resoluciones', asyn
   expect(body.defense).toEqual({ date: '2026-09-20', result: 'Aprobado' })
 })
 
+test('crea resolución y la vincula al asesor en un único PUT académico', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByLabel('Resolución de designación (opcional)').selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva').fill('RES-ATOMIC-001')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').fill('2026-03-20')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').fill('Designación')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Asesor guardado correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  const payload = state.academicCalls[0]!
+  expect(payload.resolutions.at(-1)).toEqual({ id: null, clientId: 'new-advisor-resolution', number: 'RES-ATOMIC-001', date: '2026-03-20', type: 'Designación' })
+  expect(payload.advisor?.resolutionClientId).toBe('new-advisor-resolution')
+  expect(state.nextResolutionId).toBe(12)
+})
+
 test('valida docente y cargo unicos y guarda los cargos en mayusculas', async ({ page }) => {
   const state = createState()
   await openAssignments(page, state, 'ADMIN_GT')
