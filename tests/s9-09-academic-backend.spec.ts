@@ -416,6 +416,20 @@ test('guarda sustentación con payload completo y recarga el detalle del servido
   expect(state.academicCalls[0]?.jury?.map((member) => member.id)).toEqual([6, 7])
 })
 
+test('a las 23:30 de Lima rechaza mañana si el resultado no es Pendiente', async ({ page }) => {
+  const state = createState()
+  await page.clock.install({ time: new Date('2026-05-01T04:30:00.000Z') })
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sustentación', exact: true }).click()
+  await page.getByLabel('Fecha de sustentación').fill('2026-05-01')
+  await page.getByLabel('Resultado (opcional)').fill('Aprobado')
+  await expect(page.getByRole('alert')).toContainText('fecha futura')
+  await expect(page.getByRole('button', { name: 'Guardar sustentación', exact: true })).toBeDisabled()
+  expect(state.academicCalls).toHaveLength(0)
+  await page.getByLabel('Resultado (opcional)').fill('Pendiente')
+  await expect(page.getByRole('button', { name: 'Guardar sustentación', exact: true })).toBeEnabled()
+})
+
 test('crea una resolución desde el detalle y actualiza la lista del expediente', async ({ page }) => {
   const state = createState()
   await openExpedient(page, state, 'ADMIN_GT')
