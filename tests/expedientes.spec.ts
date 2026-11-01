@@ -434,7 +434,7 @@ test('edición usa PUT /complete con datos base, graduando y trabajo sin datos d
   await expect(page.getByRole('heading', { name: 'Editar expediente TEST-001' })).toBeVisible()
   await expect(page.getByLabel('Nombres')).toHaveValue('María Elena')
   await page.getByLabel('Número de expediente').fill('TEST-001-ACTUALIZADO')
-  await page.getByLabel('Título de tesis o artículo (opcional)').fill('Título actualizado')
+  await page.getByLabel('Título de tesis o artículo *').fill('Título actualizado')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(page.getByRole('status')).toHaveText('Cambios guardados correctamente.')
 
