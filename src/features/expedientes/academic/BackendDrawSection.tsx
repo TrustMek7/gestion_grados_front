@@ -151,7 +151,7 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
                 <div className="grid gap-2 sm:grid-cols-2">
                   {teachers.map((teacher) => (
                     <label key={teacher.id} className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={draft.teacherIds.includes(teacher.id)} onChange={(event) => updateDraft(draft.id, { teacherIds: toggleTeacher(draft.teacherIds, teacher.id, event.target.checked) })} />
+                      <input type="checkbox" checked={draft.teacherIds.includes(teacher.id)} onChange={(event) => updateDraft(draft.id, { teacherIds: toggleTeacher(draft.teacherIds, teacher.id, event.target.checked)})} />
                       {teacher.fullName}
                     </label>
                   ))}
@@ -190,7 +190,7 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
             </fieldset>
           </div>
         )}
-        {canManage && <div className="mt-5 flex justify-end"><Button onClick={submit} disabled={saving || teachersLoading || missingDates > 0 || missingTeachers || invalidDates || incompleteNewDraw || incompleteResolution}>{saving ? 'Guardando…' : 'Guardar sorteos'}</Button></div>}
+        <div className="mt-5 flex justify-end"><Button onClick={submit} disabled={saving || teachersLoading || missingDates > 0 || missingTeachers || invalidDates || incompleteNewDraw || incompleteResolution}>{saving ? 'Guardando…' : 'Guardar sorteos'}</Button></div>
         {invalidDates && <p role="alert" className="mt-3 text-sm text-warning">Las fechas de sorteo deben estar entre el inicio del expediente y hoy.</p>}
         {incompleteNewDraw && <p role="alert" className="mt-3 text-sm text-warning">Completa la fecha del nuevo sorteo o limpia su selección antes de guardar.</p>}
         {incompleteResolution && <p role="alert" className="mt-3 text-sm text-warning">Completa el número de cada resolución nueva antes de guardar.</p>}
