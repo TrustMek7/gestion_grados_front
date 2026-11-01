@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { InputField } from '../../../shared/ui/InputField'
@@ -22,6 +23,7 @@ interface AdvisorCardProps {
 }
 
 export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, teachersLoading, teachersError, onRetryTeachers }: AdvisorCardProps) {
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const { values, update, isValid, toRequest, reset } = useAdvisorForm(detail)
   const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, detail, 'advisor', (saved) => {
     reset(saved)
@@ -78,15 +80,20 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
           />
         </div>
         {canManage && <div className="flex flex-wrap justify-end gap-2">
-          {detail.advisor && (
+          {detail.advisor && !confirmRemove && (
             <Button
               variant="secondary"
               disabled={saving}
-              onClick={() => void save((latest) => withAdvisor(latest, null), 'Asesor eliminado correctamente.')}
+              onClick={() => setConfirmRemove(true)}
             >
               Quitar asesor
             </Button>
           )}
+          {detail.advisor && confirmRemove && <>
+            <span className="self-center text-sm text-warning">¿Quitar la asignación del asesor?</span>
+            <Button variant="secondary" disabled={saving} onClick={() => setConfirmRemove(false)}>Cancelar</Button>
+            <Button disabled={saving} onClick={() => void save((latest) => withAdvisor(latest, null), 'Asesor eliminado correctamente.')}>Confirmar eliminación</Button>
+          </>}
           <Button type="submit" disabled={!isValid || saving}>
             {saving ? 'Guardando…' : 'Guardar asesor'}
           </Button>

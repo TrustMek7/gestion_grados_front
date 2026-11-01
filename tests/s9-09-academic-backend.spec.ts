@@ -119,6 +119,7 @@ test('bloquea guardados paralelos y limpia el formulario al quitar asesor', asyn
   await openAssignments(page, state, 'ADMIN_GT')
   try {
     await page.getByRole('button', { name: 'Quitar asesor', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirmar eliminación', exact: true }).click()
     await expect.poll(() => state.academicCalls.length).toBe(1)
     await expect(page.getByRole('button', { name: 'Guardando…', exact: true })).toHaveCount(2)
     for (const button of await page.getByRole('button', { name: 'Guardando…', exact: true }).all()) await expect(button).toBeDisabled()
@@ -407,7 +408,7 @@ test('crea una resolución desde el detalle y actualiza la lista del expediente'
   await page.getByLabel('Expediente', { exact: true }).selectOption('1')
   await page.getByLabel('Número de resolución').fill('RES-DETALLE-003')
   await page.getByLabel('Tipo de resolución').fill('Designación de asesor')
-  await page.getByLabel('URL del documento').fill('https://example.test/resolucion.pdf')
+  await page.getByLabel('Enlace al documento').fill('https://example.test/resolucion.pdf')
   await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Resolución RES-DETALLE-003 registrada correctamente.')
   await expect(page.getByText('RES-DETALLE-003', { exact: true })).toBeVisible()
