@@ -1,10 +1,10 @@
 import type { DashboardDossier, DossierStatus } from './types'
 
 export const statusOrder: DossierStatus[] = ['Registrado', 'En trámite', 'Observado', 'Sustentado', 'Completado']
-export const statusTone = {
+export const statusTone: Record<string, 'warning' | 'info' | 'danger' | 'success' | 'neutral'> = {
   Registrado: 'warning', 'En trámite': 'info', Observado: 'danger',
   Sustentado: 'success', Completado: 'success',
-} as const
+}
 
 export function normalizeSearch(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim()

@@ -4,9 +4,9 @@ export interface DashboardDossier {
   id: string
   graduate: string
   school: string
-  degree: 'Bachiller' | 'Título profesional'
-  modality: 'Tesis' | 'Artículo de investigación'
-  status: DossierStatus
+  degree: string
+  modality: string
+  status: string
   openedAt: string
   updatedAt: string
   defenseAt?: string

@@ -4,7 +4,7 @@ import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import { useExpedientDetail } from '../hooks/use-expedient-detail'
-import type { ExpedientDetail } from '../api/api-types'
+import type { ExpedientDetail, ExpedientSummary } from '../api/api-types'
 import { useAuth } from '../../auth/auth-context'
 import { canManageExpedients } from '../../auth/roles'
 import { useDossiers } from '../dossier-context'
@@ -13,6 +13,7 @@ import { BackendAssignmentSection } from '../academic/BackendAssignmentSection'
 import { BackendDrawSection } from '../academic/BackendDrawSection'
 import { BackendDetailNav } from './BackendDetailNav'
 import { BackendGeneralSection } from './BackendGeneralSection'
+import { BackendStatusSection } from './BackendStatusSection'
 import { BackendSectionPlaceholder } from './BackendSectionPlaceholder'
 import { BackendResolutionsSection } from './BackendResolutionsSection'
 import { isBackendSection } from './backend-sections'
@@ -29,6 +30,10 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
   const listSearch = (state as { listSearch?: string } | null)?.listSearch ?? ''
   const handleSaved = (saved: ExpedientDetail) => {
     setDetail(saved)
+    retrySync()
+  }
+  const handleStatusUpdated = (summary: ExpedientSummary) => {
+    setDetail((current) => current ? { ...current, summary } : current)
     retrySync()
   }
 
@@ -51,6 +56,7 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
           <Button variant="secondary" className="mt-3" onClick={reload}>Reintentar</Button>
         </Card>
       )}
+      {detail && section === 'general' && <BackendStatusSection record={record} summary={detail.summary} canManage={canManage} onUpdated={handleStatusUpdated} />}
       {detail && section === 'general' && <BackendGeneralSection summary={detail.summary} />}
       {detail && section === 'asignaciones' && (
         <BackendAssignmentSection backendId={backendId} detail={detail} canManage={canManage} onSaved={handleSaved} />
