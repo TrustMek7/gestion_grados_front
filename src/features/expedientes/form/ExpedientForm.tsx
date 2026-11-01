@@ -6,13 +6,13 @@ import { ApiError, NetworkError } from '../../../shared/api/http-client'
 import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { PageHeader } from '../../../shared/ui/PageHeader'
-import { listGraduates, createGraduate } from '../api/graduates-service'
+import { listGraduates } from '../api/graduates-service'
 import type { GraduateResponse } from '../api/api-types'
-import { createExpedient } from '../api/expedients-service'
+import { createCompleteExpedient, createExpedient } from '../api/expedients-service'
 import { createResearchWork } from '../api/research-works-service'
 import {
   mapFormToExpedientRequest,
-  mapFormToGraduateRequest,
+  mapFormToCompleteExpedientRequest,
   mapFormToResearchWorkRequest,
 } from '../api/expedient-mappers'
 import { useCatalogs } from '../hooks/use-catalogs'
@@ -130,35 +130,22 @@ export function ExpedientForm() {
     }
 
     setSubmitting(true)
-    let newlyCreatedGraduate: GraduateResponse | null = null
     try {
-      let graduateId: number
       if (draft.graduateMode === 'new') {
-        newlyCreatedGraduate = await createGraduate(mapFormToGraduateRequest(draft))
-        graduateId = newlyCreatedGraduate.id
-      } else {
-        graduateId = Number(draft.graduateId)
+        const modalityName = catalogs.modalities.find((item) => item.id === Number(draft.modalityId))?.name ?? null
+        const detail = await createCompleteExpedient(mapFormToCompleteExpedientRequest(draft, modalityName))
+        const completionState: ExpedientCreationState = {
+          saved: true,
+          expedientId: detail.summary.id,
+          number: detail.summary.number,
+        }
+        navigate(`/expedientes/${detail.summary.id}/editar`, { replace: true, state: completionState })
+        return
       }
 
+      const graduateId = Number(draft.graduateId)
       const modalityName = catalogs.modalities.find((item) => item.id === Number(draft.modalityId))?.name ?? null
-      let createdExpedient
-      try {
-        createdExpedient = await createExpedient(mapFormToExpedientRequest(draft, graduateId))
-      } catch (error) {
-        if (newlyCreatedGraduate) {
-          const createdGraduate = newlyCreatedGraduate
-          setGraduates((current) => [createdGraduate, ...current.filter((item) => item.id !== createdGraduate.id)])
-          setDraft((current) => ({ ...current, graduateMode: 'existing', graduateId: String(createdGraduate.id) }))
-          if (error instanceof ApiError) {
-            const mapped = mapApiErrorToFormErrors(error)
-            setErrors(mapped.fieldErrors)
-          }
-          setServerError('El egresado se registró, pero el expediente no se creó. Quedó seleccionado para que puedas reintentar sin duplicarlo.')
-          focusErrorSummary()
-          return
-        }
-        throw error
-      }
+      const createdExpedient = await createExpedient(mapFormToExpedientRequest(draft, graduateId))
 
       const completionState: ExpedientCreationState = {
         saved: true,
@@ -249,10 +236,10 @@ export function ExpedientForm() {
         <Card className="overflow-hidden">
           <div className="border-b border-outline bg-brand-soft/30 px-5 py-4 sm:px-6">
             <h2 className="text-base font-semibold">Título del trabajo de investigación</h2>
-            <p className="mt-0.5 text-xs text-muted">Opcional. Se registra como parte del expediente cuando lo ingresas.</p>
+            <p className="mt-0.5 text-xs text-muted">{draft.graduateMode === 'new' ? 'Obligatorio para el alta atómica del expediente.' : 'Opcional para asociar un título existente o pendiente.'}</p>
           </div>
           <div className="p-5 sm:p-6">
-            <label htmlFor="research-title" className="mb-1.5 block text-xs font-medium text-muted">Título de tesis o artículo (opcional)</label>
+            <label htmlFor="research-title" className="mb-1.5 block text-xs font-medium text-muted">Título de tesis o artículo{draft.graduateMode === 'new' ? ' *' : ' (opcional)'}</label>
             <textarea
               id="research-title"
               value={draft.researchTitle}
