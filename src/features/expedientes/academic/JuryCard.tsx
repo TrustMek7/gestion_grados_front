@@ -48,6 +48,10 @@ export function JuryCard({ backendId, detail, canManage, onSaved, teachers, teac
             onChange={(patch) => update(member.key, patch)}
             onRemove={() => remove(member.key)}
             disabled={saving || !canManage}
+            serverError={Object.entries(fieldErrors)
+              .filter(([field]) => new RegExp(`^jury(?:\\[|\\.)${index}(?:\\]|\\.)`).test(field))
+              .map(([, message]) => message)
+              .join(' ')}
           />
         ))}
       </div>

@@ -10,6 +10,9 @@ export interface JuryDraft {
   teacherId: number | ''
   role: JuryRole
   resolutionClientId: string
+  newResolutionNumber: string
+  newResolutionDate: string
+  newResolutionType: string
 }
 
 function fromDetail(detail: ExpedientDetail): JuryDraft[] {
@@ -19,6 +22,9 @@ function fromDetail(detail: ExpedientDetail): JuryDraft[] {
     teacherId: member.teacherId,
     role: member.role,
     resolutionClientId: member.resolutionId ? `resolution-${member.resolutionId}` : '',
+    newResolutionNumber: '',
+    newResolutionDate: '',
+    newResolutionType: '',
   }))
 }
 
@@ -31,6 +37,9 @@ function validate(members: JuryDraft[]): string[] {
   const errors: string[] = []
   if (members.some((member) => member.teacherId === '')) {
     errors.push('Selecciona un docente en cada integrante del jurado.')
+  }
+  if (members.some((member) => member.resolutionClientId === 'new-resolution' && !member.newResolutionNumber.trim())) {
+    errors.push('Completa el número de la resolución nueva de cada integrante que la crea.')
   }
   const teacherIds = members.filter((member) => member.teacherId !== '').map((member) => member.teacherId)
   if (new Set(teacherIds).size !== teacherIds.length) {
@@ -63,6 +72,9 @@ export function useJuryForm(detail: ExpedientDetail) {
       teacherId: '',
       role: nextRole(current),
       resolutionClientId: '',
+      newResolutionNumber: '',
+      newResolutionDate: '',
+      newResolutionType: '',
     }])
   }
   const remove = (key: string) => setMembers((current) => current.filter((member) => member.key !== key))
@@ -72,8 +84,21 @@ export function useJuryForm(detail: ExpedientDetail) {
   const validation = validate(members)
   const isValid = validation.length === 0
   const toRequest = (current: ExpedientDetail): AcademicRequest => {
-    const jury = members.length ? members.map((member) => toInput(member, current)) : null
-    return withJury(current, jury)
+    const request = withJury(current, members.length ? members.map((member) => toInput(member, current)) : null)
+    members.forEach((member) => {
+      if (member.resolutionClientId !== 'new-resolution') return
+      const clientId = `new-jury-${member.key}`
+      request.resolutions.push({
+        id: null,
+        clientId,
+        number: member.newResolutionNumber.trim(),
+        date: member.newResolutionDate || null,
+        type: member.newResolutionType.trim() || null,
+      })
+      const input = request.jury?.[members.findIndex((item) => item.key === member.key)]
+      if (input) input.resolutionClientId = clientId
+    })
+    return request
   }
   return { members, add, remove, update, validation, isValid, toRequest }
 }
