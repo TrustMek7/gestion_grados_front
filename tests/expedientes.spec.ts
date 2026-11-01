@@ -55,6 +55,12 @@ interface MockOptions {
   expedientCreateError?: Record<string, unknown>
   researchWorks?: Array<{ id: number; expedientId: number; workType: string | null; title: string }>
   abortExpedientCreate?: boolean
+  completeCreateFailures?: number
+  completeCreateStatus?: number
+  completeCreateError?: Record<string, unknown>
+  abortCompleteCreate?: boolean
+  completeUpdateStatus?: number
+  completeUpdateError?: Record<string, unknown>
 }
 
 interface RecordedCall {
@@ -72,6 +78,7 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
   const calls: RecordedCall[] = []
   let catalogsDown = options.catalogsDown ?? false
   let expedientCreateFailures = options.expedientCreateFailures ?? 0
+  let completeCreateFailures = options.completeCreateFailures ?? 0
   let nextGraduate: Graduate | null = null
   let expedient = { ...initialExpedient }
   let researchWorks = options.researchWorks ?? []
@@ -115,6 +122,35 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
       await route.fulfill({ status: 201, json: nextGraduate })
       return
     }
+    if (path === '/api/v1/expedients/complete' && method === 'POST') {
+      if (options.abortCompleteCreate) {
+        await route.abort('failed')
+        return
+      }
+      if (completeCreateFailures > 0) {
+        completeCreateFailures -= 1
+        await route.fulfill({
+          status: options.completeCreateStatus ?? 503,
+          json: options.completeCreateError ?? { status: 503, error: 'Unavailable', message: 'Servicio no disponible', validationErrors: {} },
+        })
+        return
+      }
+      const data = body as { number: string; startDate: string; modalityId: number; statusId: number; graduate: Omit<Graduate, 'id'>; research: { title: string; workType: string | null } }
+      expedient = { ...expedient, id: 101, number: data.number, startDate: data.startDate, graduateId: 2, modalityId: data.modalityId, statusId: data.statusId }
+      nextGraduate = { ...data.graduate, id: 2 }
+      researchWorks = [{ ...data.research, expedientId: 101, id: 20 }]
+      await route.fulfill({ status: 201, json: { summary: {
+        id: 101, number: data.number, startDate: data.startDate, graduateId: 2,
+        graduateName: `${data.graduate.firstNames} ${data.graduate.lastNames}`,
+        graduateFirstNames: data.graduate.firstNames, graduateLastNames: data.graduate.lastNames,
+        documentNumber: data.graduate.documentNumber, schoolId: data.graduate.schoolId,
+        academicProgram: data.graduate.academicProgram, modalityId: data.modalityId, modalityName: 'Tesis',
+        statusId: data.statusId, statusName: 'Registrado', researchTitle: data.research.title,
+        researchWorkId: 20, researchWorkType: data.research.workType, defenseDate: null,
+        defenseResult: null, updatedAt: '2026-10-01T12:00:00', updatedByName: null,
+      }, resolutions: [], advisor: null, jury: [], draws: [], defense: null } })
+      return
+    }
     if (path === `/api/v1/graduates/${expedient.graduateId}` && method === 'GET') {
       await route.fulfill({ json: expedient.graduateId === nextGraduate?.id ? nextGraduate : firstGraduate })
       return
@@ -149,6 +185,30 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
     if (path === `/api/v1/expedients/${expedient.id}` && method === 'PUT') {
       expedient = { ...(body as Omit<Expedient, 'id'>), id: expedient.id }
       await route.fulfill({ json: expedient })
+      return
+    }
+    if (path === `/api/v1/expedients/${expedient.id}/complete` && method === 'PUT') {
+      if (options.completeUpdateStatus && options.completeUpdateStatus >= 400) {
+        await route.fulfill({
+          status: options.completeUpdateStatus,
+          json: options.completeUpdateError ?? { status: options.completeUpdateStatus, error: 'Conflict', message: 'El graduando está vinculado a otros expedientes', validationErrors: {} },
+        })
+        return
+      }
+      const data = body as { number: string; startDate: string; modalityId: number; statusId: number; graduate: Omit<Graduate, 'id'>; research: { title: string; workType: string | null } }
+      expedient = { ...expedient, number: data.number, startDate: data.startDate, modalityId: data.modalityId, statusId: data.statusId }
+      nextGraduate = { ...data.graduate, id: expedient.graduateId }
+      researchWorks = [{ ...data.research, expedientId: expedient.id, id: 9 }]
+      await route.fulfill({ json: { summary: {
+        id: expedient.id, number: data.number, startDate: data.startDate, graduateId: expedient.graduateId,
+        graduateName: `${data.graduate.firstNames} ${data.graduate.lastNames}`,
+        graduateFirstNames: data.graduate.firstNames, graduateLastNames: data.graduate.lastNames,
+        documentNumber: data.graduate.documentNumber, schoolId: data.graduate.schoolId,
+        academicProgram: data.graduate.academicProgram, modalityId: data.modalityId, modalityName: 'Tesis',
+        statusId: data.statusId, statusName: 'Registrado', researchTitle: data.research.title,
+        researchWorkId: 9, researchWorkType: data.research.workType, defenseDate: null,
+        defenseResult: null, updatedAt: '2026-10-01T12:00:00', updatedByName: null,
+      }, resolutions: [], advisor: null, jury: [], draws: [], defense: null } })
       return
     }
     if (path === '/api/v1/research-works' && method === 'GET') {
@@ -217,8 +277,6 @@ test('alta con egresado existente crea expediente y título con los payloads esp
     graduateId: 1,
     modalityId: 1,
     statusId: 1,
-    createdById: null,
-    updatedById: null,
   })
   expect(api.calls.find((call) => call.path === '/api/v1/research-works' && call.method === 'POST')?.body).toEqual({
     expedientId: 101,
@@ -227,7 +285,7 @@ test('alta con egresado existente crea expediente y título con los payloads esp
   })
 })
 
-test('alta con egresado nuevo envía primero el POST de graduandos', async ({ page }) => {
+test('alta con egresado nuevo usa POST /complete con el payload exacto', async ({ page }) => {
   const api = await installApiMock(page)
   await openNewExpedient(page)
   await fillExpedientBasics(page, 'API-NUEVO-001')
@@ -237,19 +295,32 @@ test('alta con egresado nuevo envía primero el POST de graduandos', async ({ pa
   await page.getByLabel('Número de documento (opcional)').fill('87654321')
   await page.getByLabel('Escuela profesional *').selectOption('5')
   await page.getByLabel('Especialidad o programa (opcional)').fill('Gestión académica')
+  await page.getByLabel('Título de tesis o artículo *').fill('Arquitectura de servicios')
   await page.getByRole('button', { name: 'Crear expediente' }).click()
 
   await expect(page).toHaveURL(/\/expedientes\/101\/editar$/)
-  const posts = api.calls.filter((call) => call.method === 'POST')
-  expect(posts.map((call) => call.path)).toEqual(['/api/v1/graduates', '/api/v1/expedients'])
-  expect(posts[0].body).toEqual({
-    firstNames: 'Ana María',
-    lastNames: 'Rojas Pérez',
-    documentNumber: '87654321',
-    schoolId: 5,
-    academicProgram: 'Gestión académica',
+  const posts = api.calls.filter((call) => call.method === 'POST' && call.path.endsWith('/complete'))
+  expect(posts).toHaveLength(1)
+  expect(posts[0]?.path).toBe('/api/v1/expedients/complete')
+  expect(posts[0]?.body).toEqual({
+    number: 'API-NUEVO-001',
+    startDate: '2026-09-01',
+    modalityId: 1,
+    statusId: 1,
+    graduate: {
+      documentNumber: '87654321',
+      firstNames: 'Ana María',
+      lastNames: 'Rojas Pérez',
+      schoolId: 5,
+      academicProgram: 'Gestión académica',
+    },
+    research: { title: 'Arquitectura de servicios', workType: 'Tesis' },
   })
-  expect(posts[1].body).toMatchObject({ graduateId: 2, createdById: null, updatedById: null })
+  expect(api.calls.some((call) => call.path === '/api/v1/graduates' && call.method === 'POST')).toBe(false)
+  expect(api.calls.some((call) => {
+    const payload = JSON.stringify(call.body ?? {})
+    return payload.includes('createdById') || payload.includes('updatedById')
+  })).toBe(false)
 })
 
 test('valida número, fecha, modalidad, estado, nombres y escuela antes de llamar a la API', async ({ page }) => {
@@ -267,6 +338,7 @@ test('valida número, fecha, modalidad, estado, nombres y escuela antes de llama
   await expect(alert).toContainText('Ingresa los nombres del egresado.')
   await expect(alert).toContainText('Ingresa los apellidos del egresado.')
   await expect(alert).toContainText('Selecciona una escuela profesional.')
+  await expect(alert).toContainText('Ingresa el título del trabajo de investigación.')
   expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
 })
 
@@ -306,25 +378,54 @@ test('mapea errores 400 del backend a mensajes de campos en español', async ({ 
   await expect(page.getByRole('alert')).toContainText('Selecciona un egresado válido.')
 })
 
-test('si falla el expediente tras crear el graduando, el reintento no lo duplica', async ({ page }) => {
-  const api = await installApiMock(page, { expedientCreateFailures: 1 })
+test('mapea validaciones 400 anidadas de /complete a campos en español', async ({ page }) => {
+  await installApiMock(page, {
+    completeCreateFailures: 1,
+    completeCreateStatus: 400,
+    completeCreateError: {
+      status: 400,
+      error: 'Bad Request',
+      message: 'Invalid request',
+      validationErrors: { 'graduate.firstNames': 'must not be blank', 'research.title': 'must not be blank' },
+    },
+  })
+  await openNewExpedient(page)
+  await fillExpedientBasics(page, 'API-400-COMPLETE')
+  await page.getByRole('radio', { name: 'Registrar nuevo egresado' }).check()
+  await page.getByLabel('Nombres').fill('Ana María')
+  await page.getByLabel('Apellidos').fill('Rojas Pérez')
+  await page.getByLabel('Escuela profesional *').selectOption('5')
+  await page.getByLabel('Título de tesis o artículo *').fill('Título temporal')
+  await page.getByRole('button', { name: 'Crear expediente' }).click()
+  await expect(page.getByLabel('Nombres')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Revisa los nombres del egresado.', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Título de tesis o artículo *')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Revisa el título del trabajo de investigación.', { exact: true })).toBeVisible()
+})
+
+test('si falla /complete no crea nada, conserva el formulario y permite reintentar', async ({ page }) => {
+  const api = await installApiMock(page, { completeCreateFailures: 1 })
   await openNewExpedient(page)
   await fillExpedientBasics(page, 'API-REINTENTO-001')
   await page.getByRole('radio', { name: 'Registrar nuevo egresado' }).check()
   await page.getByLabel('Nombres').fill('Egresada de prueba')
   await page.getByLabel('Apellidos').fill('Apellido de prueba')
   await page.getByLabel('Escuela profesional *').selectOption('5')
+  await page.getByLabel('Título de tesis o artículo *').fill('Trabajo pendiente')
   await page.getByRole('button', { name: 'Crear expediente' }).click()
-  await expect(page.getByRole('alert')).toContainText('El egresado se registró, pero el expediente no se creó')
-  await expect(page.getByRole('radio', { name: 'Seleccionar egresado existente' })).toBeChecked()
+  await expect(page.getByRole('alert')).toContainText('El servidor presentó un error')
+  await expect(page.getByLabel('Número de expediente')).toHaveValue('API-REINTENTO-001')
+  await expect(page.getByLabel('Nombres')).toHaveValue('Egresada de prueba')
+  await expect(page.getByLabel('Título de tesis o artículo *')).toHaveValue('Trabajo pendiente')
+  expect(api.calls.some((call) => call.method === 'POST' && call.path === '/api/v1/graduates')).toBe(false)
+  expect(api.calls.filter((call) => call.method === 'POST' && call.path === '/api/v1/expedients/complete')).toHaveLength(1)
 
   await page.getByRole('button', { name: 'Crear expediente' }).click()
   await expect(page).toHaveURL(/\/expedientes\/101\/editar$/)
-  expect(api.calls.filter((call) => call.method === 'POST' && call.path === '/api/v1/graduates')).toHaveLength(1)
-  expect(api.calls.filter((call) => call.method === 'POST' && call.path === '/api/v1/expedients')).toHaveLength(2)
+  expect(api.calls.filter((call) => call.method === 'POST' && call.path === '/api/v1/expedients/complete')).toHaveLength(2)
 })
 
-test('edición carga el registro y envía todos los campos del PUT conservando metadatos', async ({ page }) => {
+test('edición usa PUT /complete con datos base, graduando y trabajo sin datos de auditoría', async ({ page }) => {
   const api = await installApiMock(page, {
     researchWorks: [{ id: 9, expedientId: 1, workType: 'Tesis', title: 'Título inicial' }],
   })
@@ -337,17 +438,38 @@ test('edición carga el registro y envía todos los campos del PUT conservando m
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(page.getByRole('status')).toHaveText('Cambios guardados correctamente.')
 
-  const expedientPut = api.calls.find((call) => call.method === 'PUT' && call.path === '/api/v1/expedients/1')
+  const expedientPut = api.calls.find((call) => call.method === 'PUT' && call.path === '/api/v1/expedients/1/complete')
   expect(expedientPut?.body).toEqual({
     number: 'TEST-001-ACTUALIZADO',
     startDate: '2026-09-01',
-    graduateId: 1,
     modalityId: 1,
     statusId: 1,
-    createdById: 71,
-    updatedById: 82,
+    graduate: {
+      documentNumber: '12345678',
+      firstNames: 'María Elena',
+      lastNames: 'Fernández García',
+      schoolId: 5,
+      academicProgram: 'Ingeniería de Software',
+    },
+    research: { title: 'Título actualizado', workType: 'Tesis' },
   })
-  expect(api.calls.some((call) => call.method === 'PUT' && call.path === '/api/v1/research-works/9')).toBe(true)
+  expect(api.calls.some((call) => call.method === 'PUT' && call.path === '/api/v1/expedients/1')).toBe(false)
+  expect(api.calls.some((call) => call.method === 'PUT' && call.path.startsWith('/api/v1/research-works/'))).toBe(false)
+  expect(JSON.stringify(expedientPut?.body)).not.toContain('createdById')
+  expect(JSON.stringify(expedientPut?.body)).not.toContain('updatedById')
+})
+
+test('409 al editar el graduando asociado a otros expedientes conserva el formulario y explica el conflicto', async ({ page }) => {
+  const api = await installApiMock(page, { completeUpdateStatus: 409 })
+  await page.goto('/expedientes/1/editar')
+  await expect(page.getByRole('heading', { name: 'Editar expediente TEST-001' })).toBeVisible()
+  await page.getByLabel('Apellidos').fill('Cambio no permitido')
+  await page.getByLabel('Título de tesis o artículo *').fill('Trabajo para edición')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByRole('alert')).toContainText('El graduando está asociado a otros expedientes; no se puede cambiar desde aquí')
+  await expect(page.getByLabel('Apellidos')).toHaveValue('Cambio no permitido')
+  expect(api.calls.filter((call) => call.method === 'PUT' && call.path === '/api/v1/expedients/1/complete')).toHaveLength(1)
+  expect(api.calls.some((call) => call.method === 'PUT' && call.path === '/api/v1/graduates/1')).toBe(false)
 })
 
 test('catálogos caídos deshabilitan el formulario y permiten reintentar', async ({ page }) => {
