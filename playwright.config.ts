@@ -18,11 +18,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  // Default project ignores the PDF‑on test via testMatch exclusion.
-  testMatch: ['**/*.spec.ts', '!**/s9-10-resolution-document-on.spec.ts'],
   projects: [
     {
       name: 'default',
+      testIgnore: ['**/s9-10-resolution-document-on.spec.ts'],
     },
     {
       name: 'pdf-on',
