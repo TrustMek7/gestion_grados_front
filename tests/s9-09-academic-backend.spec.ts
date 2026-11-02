@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { adminProfile, prepareRealSession } from './real-session'
 import type { AcademicRequest } from '../src/features/expedientes/api/academic-types'
 import type { ResolutionRequest, ResolutionResponse } from '../src/features/resoluciones/api/resolution-types'
 import type {
@@ -76,7 +77,84 @@ interface BackendState {
   failDetail: boolean
   saveFailure: 'http' | 'network' | null
   nextResolutionId: number
+  saveGate?: Promise<void>
 }
+
+test('intercambia cargos recreando las asignaciones y conserva IDs al guardar otra vez', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  const roles = page.getByLabel('Cargo *', { exact: true })
+  await roles.nth(0).selectOption('SECRETARIO')
+  await roles.nth(1).selectOption('PRESIDENTE')
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Jurado guardado correctamente.')
+  expect(state.academicCalls[0]!.jury!.map((member) => member.id)).toEqual([null, null])
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect.poll(() => state.academicCalls.length).toBe(2)
+  expect(state.academicCalls[1]!.jury!.map((member) => member.id)).toEqual(state.detail.jury.map((member) => member.id))
+})
+
+test('conserva cambios ajenos recientes y rechaza el borrador de una sección modificada', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  state.detail.resolutions.push({ id: 12, number: 'RES-NUEVA', date: null, type: 'Otro', fileUrl: 'https://docs.test/nueva.pdf' })
+  state.detail.jury[0]!.teacherId = 4
+  state.detail.jury[0]!.teacherName = 'Docente Cuatro'
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('3')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Asesor guardado correctamente.')
+  expect(state.academicCalls[0]!.resolutions.map((resolution) => resolution.id)).toEqual([10, 11, 12])
+  expect(state.academicCalls[0]!.jury![0]!.teacherId).toBe(4)
+  expect(state.detail.resolutions[2]!.fileUrl).toBe('https://docs.test/nueva.pdf')
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Esta sección cambió en el servidor')
+  expect(state.academicCalls).toHaveLength(1)
+  await expect(page.getByLabel('Docente *', { exact: true }).nth(1)).toHaveValue('2')
+})
+
+test('bloquea guardados paralelos y limpia el formulario al quitar asesor', async ({ page }) => {
+  const state = createState()
+  let release = () => {}
+  state.saveGate = new Promise<void>((resolve) => { release = resolve })
+  await openAssignments(page, state, 'ADMIN_GT')
+  try {
+    await page.getByRole('button', { name: 'Quitar asesor', exact: true }).click()
+    await expect.poll(() => state.academicCalls.length).toBe(1)
+    await expect(page.getByRole('button', { name: 'Guardando…', exact: true })).toHaveCount(2)
+    for (const button of await page.getByRole('button', { name: 'Guardando…', exact: true }).all()) await expect(button).toBeDisabled()
+    await expect(page.getByLabel('Docente *', { exact: true }).first()).toBeDisabled()
+  } finally { release() }
+  await expect(page.getByRole('status')).toContainText('Asesor eliminado correctamente.')
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Guardar asesor', exact: true })).toBeDisabled()
+  expect(state.detail.advisor).toBeNull()
+})
+
+test('permite deshacer quitar sorteo y eliminar explícitamente un sorteo heredado sin fecha', async ({ page }) => {
+  const state = createState()
+  state.detail.draws[0]!.date = null
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByRole('button', { name: 'Quitar sorteo', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Conservar sorteo', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Conservar sorteo', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Quitar sorteo', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  expect(state.academicCalls[0]!.draws).toEqual([])
+  expect(state.academicCalls[0]!.defense).toEqual({ date: '2026-09-20', result: 'Aprobado' })
+})
+
+test('no envía fechas de sorteo fuera del rango permitido', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByLabel('Fecha del sorteo 1').fill('2026-01-01')
+  await expect(page.getByRole('alert')).toContainText('entre el inicio del expediente y hoy')
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeDisabled()
+  expect(state.academicCalls).toHaveLength(0)
+})
 
 function createState(): BackendState {
   return { detail: structuredClone(initialDetail), academicCalls: [], detailRequests: 0, failDetail: false, saveFailure: null, nextResolutionId: 12 }
@@ -137,20 +215,15 @@ async function installBackend(
   state: BackendState,
   role: string | null
 ) {
-  await page.addInitScript((assignedRole: string | null) => {
-    sessionStorage.setItem('unsa.e2e-backend', '1')
-    sessionStorage.setItem('unsa.auth-token', 'token-s9-09')
-    const user = {
-      name: 'Admin S9',
-      email: 'admin@unsa.edu.pe',
-      ...(assignedRole ? { role: assignedRole } : {}),
-    }
-    sessionStorage.setItem('unsa.mock-session', JSON.stringify({ expiresAt: Date.now() + 3_600_000, user }))
-  }, role)
+  await prepareRealSession(page)
 
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
+    if (path === '/api/v1/auth/me') {
+      await route.fulfill({ json: { ...adminProfile, role } })
+      return
+    }
     if (path === '/api/v1/expedients/search') {
       await route.fulfill({ json: [summary] })
       return
@@ -187,6 +260,7 @@ async function installBackend(
     if (path === '/api/v1/expedients/1/academic' && request.method() === 'PUT') {
       const body = request.postDataJSON() as AcademicRequest
       state.academicCalls.push(body)
+      if (state.saveGate) await state.saveGate
       if (state.saveFailure === 'network') {
         await route.abort()
         return
@@ -283,16 +357,16 @@ test('valida docente y cargo unicos y guarda los cargos en mayusculas', async ({
   expect(body.draws).toHaveLength(1)
 })
 
-test('sin ADMIN_GT la asignacion academica queda en solo lectura', async ({ page }) => {
+test('sin ADMIN_GT no se abre la asignacion academica', async ({ page }) => {
   const state = createState()
-  await openAssignments(page, state, null)
-  await expect(page.getByText('Solo lectura: se requiere el rol ADMIN_GT para editar.')).toHaveCount(2)
+  await installBackend(page, state, null)
+  await page.goto(`/expedientes/${summary.number}?seccion=asignaciones`)
+  await expect(page.getByText('Acceso no autorizado', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Guardar asesor', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Agregar integrante', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Guardar jurado', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Editar datos básicos', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Docente *', { exact: true }).first()).toBeDisabled()
-  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('1')
+  await expect(page.getByLabel('Docente *', { exact: true })).toHaveCount(0)
   expect(state.academicCalls).toHaveLength(0)
 })
 
@@ -384,14 +458,15 @@ test('bloquea el reemplazo si la sustentación heredada carece de fecha y no eli
 
 test('sin ADMIN_GT no aparecen acciones para administrar resoluciones ni sorteos', async ({ page }) => {
   const state = createState()
-  await openExpedient(page, state, null)
-  const nav = page.getByRole('navigation', { name: 'Secciones del expediente' })
-  await nav.getByRole('link', { name: 'Resoluciones', exact: true }).click()
+  await installBackend(page, state, null)
+  await page.goto(`/expedientes/${summary.number}?seccion=resoluciones`)
+  await expect(page.getByText('Acceso no autorizado', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nueva resolución', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Editar resolución RES-001', exact: true })).toHaveCount(0)
-  await nav.getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.goto(`/expedientes/${summary.number}?seccion=sorteos`)
+  await expect(page.getByText('Acceso no autorizado', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Fecha del sorteo 1')).toBeDisabled()
+  await expect(page.getByLabel('Fecha del sorteo 1')).toHaveCount(0)
   expect(state.academicCalls).toHaveLength(0)
 })
 

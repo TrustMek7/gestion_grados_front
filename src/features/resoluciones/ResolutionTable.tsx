@@ -45,9 +45,11 @@ export function ResolutionTable({ items, canManage, onEdit, onDelete }: Resoluti
                 </td>
                 <td className="px-5 py-4 text-xs">{resolution.resolutionType ?? 'Sin tipo'}</td>
                 <td className="px-5 py-4 text-xs">
-                  <Link to={`/expedientes/${resolution.expedientId}`} className="font-medium text-brand hover:underline">
-                    {expedientLabel}
-                  </Link>
+                  {expedientNumber ? (
+                    <Link to={`/expedientes/${encodeURIComponent(expedientNumber)}`} className="font-medium text-brand hover:underline">
+                      {expedientLabel}
+                    </Link>
+                  ) : <span>{expedientLabel}</span>}
                 </td>
                 <td className="px-5 py-4 text-xs text-muted">
                   <span className="block max-w-64 truncate" title={resolution.fileUrl ?? undefined}>

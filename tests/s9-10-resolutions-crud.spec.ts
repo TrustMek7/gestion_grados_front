@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { adminProfile, prepareRealSession } from './real-session'
 import type { ExpedientDetail, ExpedientSummary } from '../src/features/expedientes/api/api-types'
 import type {
   ResolutionRequest,
@@ -86,17 +87,14 @@ function createState(overrides: Partial<BackendState> = {}): BackendState {
 }
 
 async function installBackend(page: Page, state: BackendState, role = 'ADMIN_GT') {
-  await page.addInitScript((userRole) => {
-    sessionStorage.setItem('unsa.e2e-backend', '1')
-    sessionStorage.setItem('unsa.auth-token', 'token-s9-10-crud')
-    sessionStorage.setItem('unsa.mock-session', JSON.stringify({
-      expiresAt: Date.now() + 3_600_000,
-      user: { name: 'Admin S9', email: 'admin@unsa.edu.pe', role: userRole },
-    }))
-  }, role)
+  await prepareRealSession(page)
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
+    if (path === '/api/v1/auth/me') {
+      await route.fulfill({ json: { ...adminProfile, role } })
+      return
+    }
     if (path === '/api/v1/expedients/search') {
       await route.fulfill({ json: state.summaries })
       return
@@ -357,12 +355,14 @@ test('solo ofrece expedientes del servidor en el selector de alta', async ({ pag
 
 test('usuario autenticado sin permiso no ve controles para administrar resoluciones', async ({ page }) => {
   const state = createState()
-  await openResolutions(page, state, 'DOCENTE')
+  await installBackend(page, state, 'DOCENTE')
+  await page.goto('/resoluciones')
+  await expect(page.getByText('Acceso no autorizado', { exact: true })).toBeVisible()
 
   await expect(page.getByRole('button', { name: 'Nueva resolución', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Editar resolución RES-2026-010', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Eliminar resolución RES-2026-010', exact: true })).toHaveCount(0)
-  await expect(page.locator('thead')).not.toContainText('Acciones')
+  await expect(page.locator('table')).toHaveCount(0)
 })
 
 test('muestra conflictos y respuestas inesperadas al crear sin agregar filas', async ({ page }) => {

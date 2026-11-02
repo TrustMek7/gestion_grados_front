@@ -16,12 +16,12 @@ async function openWithBackend(page: Page, body: unknown, status = 200) {
     sessionStorage.setItem('unsa.e2e-backend', '1')
     sessionStorage.setItem('unsa.auth-token', 'token-de-prueba')
   })
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 1, fullName: 'Administrativo QA', email: 'qa@unsa.edu.pe', role: 'ADMIN_GT', active: true } }))
   await page.route('**/api/v1/expedients/**', (route) => {
     requests.push(new URL(route.request().url()).pathname)
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
   })
   await page.goto('/login')
-  await page.getByRole('button', { name: 'Continuar con Google' }).click()
   await expect(page).toHaveURL(/\/inicio$/)
   await page.goto('/expedientes')
   return requests

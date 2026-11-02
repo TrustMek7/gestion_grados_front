@@ -44,11 +44,10 @@ function validate(members: JuryDraft[]): string[] {
 }
 
 function toInput(member: JuryDraft, detail: ExpedientDetail): AcademicJuryInput {
-  const saved = member.id === null
-    ? detail.jury.find((item) => item.teacherId === member.teacherId && item.role === member.role)
-    : undefined
+  // Un cambio de docente/cargo recrea la asignación: evita UNIQUE inmediata al intercambiar.
+  const saved = detail.jury.find((item) => item.teacherId === member.teacherId && item.role === member.role)
   return {
-    id: saved?.id ?? member.id,
+    id: saved?.id ?? null,
     teacherId: Number(member.teacherId),
     role: member.role,
     resolutionClientId: member.resolutionClientId || null,
