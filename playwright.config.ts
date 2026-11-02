@@ -32,16 +32,21 @@ export default defineConfig({
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
       },
-      webServer: {
-        command: `powershell -NoProfile -Command "$env:VITE_FEATURE_RESOLUTION_PDF='true'; npm run dev -- --host 127.0.0.1 --port 4174 --strictPort"`,
-        url: 'http://127.0.0.1:4174',
-        reuseExistingServer: false,
+    },
+  ],
+  webServer: [
+    {
+      command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
+      url: baseURL,
+      reuseExistingServer: false,
+    },
+    {
+      command: `npm run dev -- --host 127.0.0.1 --port 4174 --strictPort`,
+      url: 'http://127.0.0.1:4174',
+      reuseExistingServer: false,
+      env: {
+        VITE_FEATURE_RESOLUTION_PDF: 'true',
       },
     },
   ],
-  webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
-    url: baseURL,
-    reuseExistingServer: false,
-  },
 })
