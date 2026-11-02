@@ -102,7 +102,7 @@ export const authApi = {
     id: number
     email: string
     fullName: string
-    googleSubject?: string
+    googleSubject?: string | null
     role: string
     active: boolean
   }>('/auth/me', { signal }),
