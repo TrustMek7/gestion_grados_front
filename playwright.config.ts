@@ -18,6 +18,28 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  // Default project ignores the PDF‑on test.
+  testIgnore: ['**/s9-10-resolution-document-on.spec.ts'],
+  projects: [
+    {
+      name: 'default',
+    },
+    {
+      name: 'pdf-on',
+      testMatch: ['**/s9-10-resolution-document-on.spec.ts'],
+      use: {
+        baseURL: `http://127.0.0.1:4174`,
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        trace: 'retain-on-failure',
+        screenshot: 'only-on-failure',
+      },
+      webServer: {
+        command: `powershell -NoProfile -Command "$env:VITE_FEATURE_RESOLUTION_PDF='true'; npm run dev -- --host 127.0.0.1 --port 4174 --strictPort"`,
+        url: 'http://127.0.0.1:4174',
+        reuseExistingServer: false,
+      },
+    },
+  ],
   webServer: {
     command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
     url: baseURL,
