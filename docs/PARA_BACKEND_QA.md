@@ -1,3 +1,8 @@
+> Pedido histórico entregado el 31/10. El 02/11 se comprobó que backend main
+> `11f1b03` incorpora los ajustes compatibles. Los hallazgos previos de este
+> documento describen el estado anterior a esa implementación. Adjuntos y ETag
+> siguen como propuestas pendientes. No reenviar como pedido de rehacer lo ya implementado.
+
 Revisa primero el código y las pruebas existentes. Implementa los ajustes de
 autorización, dashboard y metadatos descritos aquí reutilizando las rutas y DTO
 actuales. Adapta la implementación a la arquitectura y al flujo de entrega del
