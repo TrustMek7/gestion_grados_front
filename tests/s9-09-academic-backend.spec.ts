@@ -612,3 +612,192 @@ test('muestra el error del detalle y permite reintentar', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Datos generales', exact: true })).toBeVisible()
   expect(state.detailRequests).toBeGreaterThanOrEqual(2)
 })
+
+
+test('PUT academic 400 con validationErrors muestra mensaje y errores de campo conservando borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 400,
+        json: {
+          status: 400,
+          error: 'Bad Request',
+          message: 'Datos de asesor inválidos',
+          validationErrors: { 'advisor.teacherId': 'Docente no válido' },
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Datos de asesor inválidos')
+  await expect(page.getByRole('alert')).toContainText('advisor.teacherId: Docente no válido')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 404 muestra mensaje del servidor sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 404,
+        json: {
+          status: 404,
+          error: 'Not Found',
+          message: 'Expediente no encontrado',
+          validationErrors: {},
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Expediente no encontrado')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 409 muestra mensaje del servidor sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 409,
+        json: {
+          status: 409,
+          error: 'Conflict',
+          message: 'Conflicto de versiones',
+          validationErrors: {},
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Conflicto de versiones')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 500 muestra mensaje del servidor sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 500,
+        json: {
+          status: 500,
+          error: 'Internal Server Error',
+          message: 'Error interno del servidor',
+          validationErrors: {},
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Error interno del servidor')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic con red caída muestra error sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.abort('failed')
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('No se pudo conectar con el servidor')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 2xx con GET de recarga fallido muestra aviso explícito', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  let putDone = false
+  await page.route('**/api/v1/expedients/1/detail', async (route) => {
+    if (putDone) {
+      await route.fulfill({ status: 503, json: { message: 'Fallo al recargar' } })
+    } else {
+      await route.fulfill({ json: state.detail })
+    }
+  })
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as AcademicRequest
+      state.academicCalls.push(body)
+      state.detail = detailFromRequest(state.detail, body)
+      putDone = true
+      await route.fulfill({ status: 200, json: state.detail })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('no se pudo recargar el detalle')
+  await expect(page.getByRole('alert')).toContainText('Los datos mostrados provienen de la respuesta de guardado')
+  await expect(page.getByRole('status')).toHaveCount(0)
+})
+
+test('page.reload() con el mock actualizado muestra lo guardado', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Asesor guardado correctamente.')
+  await page.reload()
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+})
+
+test('quitar el único sorteo envía draws vacío y conserva las otras secciones', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByRole('button', { name: 'Quitar sorteo', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  const payload = state.academicCalls[0]!
+  expect(payload.draws).toEqual([])
+  expect(payload.advisor?.teacherId).toBe(1)
+  expect(payload.jury).toHaveLength(2)
+  expect(payload.resolutions).toHaveLength(2)
+  expect(payload.defense).toEqual({ date: '2026-09-20', result: 'Aprobado' })
+})
+
+test('sorteo existente sin docentes no permite guardar y no realiza PUT', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByRole('group', { name: 'Sorteo 1' }).getByLabel('Docente Dos').uncheck()
+  await expect(page.getByRole('alert')).toContainText('Cada sorteo conservado debe tener al menos un docente seleccionado.')
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeDisabled()
+  expect(state.academicCalls).toHaveLength(0)
+})
