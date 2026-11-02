@@ -32,7 +32,7 @@ const summary = {
 let testResolutions: ResolutionResponse[] = []
 
 async function installBackend(page: Page, role = 'ADMIN_GT', customResolutions: ResolutionResponse[] | null = null) {
-  if (customResolutions !== null) testResolutions = [...customResolutions]
+  testResolutions = customResolutions !== null ? [...customResolutions] : []
   await prepareRealSession(page)
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
@@ -72,7 +72,8 @@ async function installBackend(page: Page, role = 'ADMIN_GT', customResolutions: 
       return
     }
     if (path === '/api/v1/resolutions/20' && method === 'GET') {
-      await route.fulfill({ json: testResolutions[0]! })
+      const found = testResolutions.find(r => r.id === 20) ?? testResolutions[0]
+      await route.fulfill({ json: found ?? {} })
       return
     }
     if (path === '/api/v1/resolutions/20/document' && method === 'POST') {
@@ -141,5 +142,71 @@ test.describe('PDF de resoluciones', () => {
     await openResolutionForm(page)
 
     await expect(page.getByLabel('Enlace al documento', { exact: true })).toBeVisible()
+  })
+
+  test('fileUrl con javascript: scheme es rechazado y muestra alerta', async ({ page }) => {
+    let popups = 0
+    page.on('popup', () => { popups++ })
+
+    const badRes: ResolutionResponse = {
+      id: 20,
+      expedientId: 1,
+      number: 'RES-JS',
+      resolutionDate: null,
+      resolutionType: null,
+      fileUrl: 'javascript:alert(1)',
+    }
+    await installBackend(page, 'ADMIN_GT', [badRes])
+
+    await page.addInitScript(() => {
+      ;(window as unknown as { __opened: unknown[] }).__opened = []
+      window.open = (...args: unknown[]) => {
+        ;(window as unknown as { __opened: unknown[] }).__opened.push(args)
+        return null
+      }
+    })
+
+    await page.goto('/expedientes/EXP-2026-001?seccion=resoluciones')
+    await page.getByRole('button', { name: 'Ver documento', exact: true }).click()
+
+    await expect(page.getByRole('alert')).toContainText('esquema no permitido')
+    const opened = await page.evaluate(() => (window as unknown as { __opened: unknown[] }).__opened)
+    expect(opened).toEqual([])
+    expect(popups).toBe(0)
+    await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0)
+    await expect(page.locator('a[href^="data:"]')).toHaveCount(0)
+  })
+
+  test('fileUrl con data: scheme es rechazado y muestra alerta', async ({ page }) => {
+    let popups = 0
+    page.on('popup', () => { popups++ })
+
+    const badRes: ResolutionResponse = {
+      id: 20,
+      expedientId: 1,
+      number: 'RES-DATA',
+      resolutionDate: null,
+      resolutionType: null,
+      fileUrl: 'data:text/html,x',
+    }
+    await installBackend(page, 'ADMIN_GT', [badRes])
+
+    await page.addInitScript(() => {
+      ;(window as unknown as { __opened: unknown[] }).__opened = []
+      window.open = (...args: unknown[]) => {
+        ;(window as unknown as { __opened: unknown[] }).__opened.push(args)
+        return null
+      }
+    })
+
+    await page.goto('/expedientes/EXP-2026-001?seccion=resoluciones')
+    await page.getByRole('button', { name: 'Ver documento', exact: true }).click()
+
+    await expect(page.getByRole('alert')).toContainText('esquema no permitido')
+    const opened = await page.evaluate(() => (window as unknown as { __opened: unknown[] }).__opened)
+    expect(opened).toEqual([])
+    expect(popups).toBe(0)
+    await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0)
+    await expect(page.locator('a[href^="data:"]')).toHaveCount(0)
   })
 })
