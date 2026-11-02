@@ -48,6 +48,11 @@ principales por código correspondía a otra rama (2e20770), no a este main.
 - Logs locales ignorados: .cache/backend-main-check-linux.log,
   .cache/backend-main-front-check.log y .cache/backend-main-front-tests.log.
 
+Con la API principal en ejecución también aprobaron **6/6 comprobaciones HTTP**:
+401 sin token en auth/me, dashboard, schools, resolutions y expedients/search,
+y 401 con token malformado. Los accesos anónimos antes permitidos en dev ya no
+se reproducen. Swagger responde sin autenticación, como corresponde.
+
 ## Pendientes expresamente separados
 
 Adjuntos administrados de resoluciones y ETag/If-Match siguen sin implementarse:
