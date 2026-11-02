@@ -1,11 +1,13 @@
 # Autenticación e Inicio de Paulo
 
-Implementación y revisión actualizada al 31 de octubre de 2026. Rama
+Implementación y revisión actualizada al 2 de noviembre de 2026. Rama
 `feature/qa-autenticacion-inicio`, creada desde `develop` en un checkout separado.
 El trabajo S9 anterior permanece en su checkout. No se modificó código backend.
 Los PR #7 y #8 ya están en develop y se integraron a esta rama resolviendo
 los conflictos de AuthProvider y http-client. Para enviar al equipo backend,
-usar `PARA_BACKEND_QA.md` junto con el OpenAPI 1.1.0.
+usar solo `PARA_BACKEND_QA.md`, que contiene el contrato completo. Ese pedido
+ya fue atendido en backend main `11f1b03` en sus ajustes compatibles; el OpenAPI
+de referencia es ahora 1.2.0. Adjuntos y ETag siguen como propuestas separadas.
 
 ## Funciones frontend implementadas
 
@@ -204,12 +206,13 @@ Sin verificar navegador, la comparación SQL/API también puede ejecutarse así
 contra el backend de desarrollo:
 
 ```powershell
-npm run qa:dashboard:db -- --year=2026
-npm run qa:dashboard:db -- --year=2026 --school-id=5
+npm run qa:dashboard:db -- --year=2026 --session
+npm run qa:dashboard:db -- --year=2026 --school-id=5 --session
 npm run qa:auth:api
 ```
 
-En ambientes protegidos usar una sesión vigente con `--ui` o `QA_API_TOKEN`.
+El backend actual protege también las lecturas en dev. Usar una sesión vigente
+con `--session` (SQL/API), `--ui` (incluye navegador) o `QA_API_TOKEN`.
 Variables disponibles: `QA_API_URL`, `QA_FRONTEND_URL`, `QA_AUTH_FILE`,
 `QA_DB_CONTAINER`, `QA_DB_USER` y `QA_DB_NAME`.
 La consulta SQL usa una transacción de solo lectura y no modifica datos.
@@ -223,9 +226,9 @@ automáticamente los resultados. Devuelve código 1 si hay diferencias.
 Reportes: `.cache/qa/dashboard-db-report.json` y `.cache/qa/auth-api-report.json`.
 El primero distingue comparación SQL/API de comparación API/interfaz.
 
-## Hallazgos reales para transmitir al backend
+## Hallazgos históricos anteriores a backend main 11f1b03
 
-Con el backend local actual y los datos de 2026:
+Con el backend anterior a la actualización del 2/11 y los datos de 2026:
 
 - SQL con el criterio de activos de la interfaz: total 10, activos 6, observados 2,
   sustentados 4. La API devuelve total 10, activos 8, observados 2, sustentados 4.

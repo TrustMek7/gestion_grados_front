@@ -1,11 +1,15 @@
 # Reparto de integración y preparación para QA
 
-Fecha de revisión: 31 de octubre de 2026.
+Fecha de revisión: 2 de noviembre de 2026.
 
 Actualización: PR #7 y PR #8 ya fusionados en develop; la rama de Paulo incorpora
 esa base, autenticación estricta, dashboard real y regresiones de integración.
-El pedido backend vigente está en `PARA_BACKEND_QA.md` y el OpenAPI 1.1.0.
-Los apartados siguientes conservan el reparto de responsabilidades y pendientes.
+El pedido backend se consolidó en `PARA_BACKEND_QA.md` y ya fue atendido en
+main `11f1b03` en sus ajustes compatibles. OpenAPI de referencia 1.2.0.
+Los apartados siguientes conservan el reparto y el diagnóstico histórico del
+29–31/10; revisar `S9_PENDIENTES_BACK.md` para el estado actualizado. En particular,
+main conserva las rutas de Expedientes por ID con graduateId y /complete separado;
+las observaciones sobre rutas por código correspondían a otra rama del backend.
 
 La propuesta reparte seis frentes entre Paulo, Yamil y Joseph: dos por persona.
 Cuatro son módulos de negocio (Expedientes, Docentes, Reportes y Administración)
