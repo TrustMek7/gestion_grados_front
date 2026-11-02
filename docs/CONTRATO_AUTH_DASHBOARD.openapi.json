@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Contrato QA de autenticación e Inicio",
-    "version": "1.1.0",
-    "description": "Revisado el 31/10/2026 tras integrar PR #7 y #8 de frontend. Responsable: Paulo. Las tres rutas ya existen; S9 no cambia sus nombres ni DTO. Contrato objetivo de QA: agrega fecha/zona de corte y propone reglas del dashboard para ratificar con PO. El frontend admite la respuesta anterior sin esa metadata. Ver PARA_BACKEND_QA.md para hallazgos, pruebas y propuestas de archivo/ETag separadas."
+    "version": "1.2.0",
+    "description": "Integración revisada el 02/11/2026 contra backend main 11f1b03. Autorización, metadatos de corte y ajustes de resoluciones implementados. Se conservan las tres rutas y DTO; el frontend tolera respuestas anteriores sin metadata. Los criterios del dashboard están implementados para QA y siguen sujetos a ratificación de PO. Adjuntos y ETag continúan como propuestas pendientes, sin consumo frontend."
   },
   "servers": [
     {
@@ -477,7 +477,7 @@
           "active": {
             "type": "integer",
             "minimum": 0,
-            "description": "Propuesta a ratificar por PO: estados Registrado, En trámite y Observado. El backend actual incluye también Sustentado."
+            "description": "Implementado para QA, pendiente de ratificación PO: estados Registrado, En trámite y Observado, sin distinguir mayúsculas ni tildes."
           },
           "observed": {
             "type": "integer",
@@ -503,7 +503,7 @@
             "items": {
               "$ref": "#/components/schemas/ExpedientSummary"
             },
-            "description": "Pendientes desde asOfDate inclusive; orden defenseDate ASC, id ASC."
+            "description": "Desde asOfDate inclusive, resultado nulo, vacío o Pendiente; orden defenseDate ASC, id ASC. Criterio de QA pendiente de ratificación PO."
           },
           "recentExpedients": {
             "type": "array",
@@ -516,14 +516,14 @@
           "asOfDate": {
             "type": "string",
             "format": "date",
-            "description": "Campo solicitado al backend. El frontend admite temporalmente su ausencia."
+            "description": "Implementado desde backend main 11f1b03. El frontend admite respuestas anteriores sin este campo."
           },
           "timeZone": {
             "type": "string",
             "enum": [
               "America/Lima"
             ],
-            "description": "Campo solicitado al backend. No usar la fecha UTC del contenedor como corte de negocio."
+            "description": "Implementado desde backend main 11f1b03. Fecha de corte del negocio en America/Lima."
           }
         }
       }

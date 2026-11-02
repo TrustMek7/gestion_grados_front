@@ -5,7 +5,7 @@ export interface AuthProfile {
   id: number
   email: string
   fullName: string
-  googleSubject?: string
+  googleSubject?: string | null
   role: string
   active: boolean
 }
