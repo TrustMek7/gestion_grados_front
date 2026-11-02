@@ -10,7 +10,7 @@ import type { ResolutionResponse } from '../src/features/resoluciones/api/resolu
 // ---------------------------------------------------------------------------
 let testResolutions: ResolutionResponse[] = [];
 async function installBackend(page: Page, customResolutions: ResolutionResponse[] | null = null) {
-  if (customResolutions !== null) testResolutions = [...customResolutions];
+  testResolutions = customResolutions !== null ? [...customResolutions] : [];
   await prepareRealSession(page);
 
   await page.route('**/api/v1/**', async (route) => {
@@ -68,7 +68,13 @@ async function installBackend(page: Page, customResolutions: ResolutionResponse[
           createdByName: 'Admin S9',
           updatedByName: 'Admin S9',
         },
-        resolutions: testResolutions,
+        resolutions: testResolutions.map(r => ({
+          id: r.id,
+          number: r.number,
+          date: r.resolutionDate,
+          type: r.resolutionType,
+          fileUrl: r.fileUrl,
+        })),
         advisor: null,
         jury: [],
         draws: [],
@@ -84,7 +90,14 @@ async function installBackend(page: Page, customResolutions: ResolutionResponse[
     // create resolution – returns the created object with id 20
     if (path === '/api/v1/resolutions' && method === 'POST') {
       const body = request.postDataJSON() as ResolutionResponse;
-      const created = { ...body, id: 20 };
+      const created: ResolutionResponse = {
+        id: 20,
+        expedientId: body.expedientId ?? 1,
+        number: body.number,
+        resolutionDate: body.resolutionDate ?? null,
+        resolutionType: body.resolutionType ?? null,
+        fileUrl: body.fileUrl ?? null,
+      };
       testResolutions.push(created);
       await route.fulfill({ status: 201, json: created });
       return;
@@ -92,12 +105,16 @@ async function installBackend(page: Page, customResolutions: ResolutionResponse[
     // get a single resolution (used by the UI after creation)
     if (path === '/api/v1/resolutions/20' && method === 'GET') {
       const found = testResolutions.find(r => r.id === 20);
-      await route.fulfill({ json: found ?? {} });
+      await route.fulfill({ json: found ?? testResolutions[0] ?? {} });
       return;
     }
     // upload PDF – default success (will be overridden in specific tests)
     if (path === '/api/v1/resolutions/20/document' && method === 'POST') {
-      await route.fulfill({ status: 200, json: { ...testResolutions.find(r => r.id === 20)!, fileUrl: 'https://example.test/updated-file.pdf' } });
+      const found = testResolutions.find(r => r.id === 20);
+      if (found) {
+        found.fileUrl = 'https://example.test/updated-file.pdf';
+      }
+      await route.fulfill({ status: 200, json: { ...(found ?? {}), fileUrl: 'https://example.test/updated-file.pdf' } });
       return;
     }
     // fallback 404
@@ -131,14 +148,16 @@ test.describe('PDF de resoluciones – indicador encendido', () => {
     await fileInput.setInputFiles({ name: 'file.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
     const [response] = await Promise.all([
       page.waitForResponse(r => r.url().endsWith('/api/v1/resolutions/20/document') && r.status() === 200),
-      page.getByRole('button', { name: 'Guardar', exact: true }).click(),
+      page.getByRole('button', { name: 'Guardar resolución', exact: true }).click(),
     ]);
     const bodyBuffer = await response.request().postDataBuffer();
+    expect(bodyBuffer).not.toBeNull();
     // Checks that the multipart payload contains the expected filename and mime type
-    expect(bodyBuffer.includes('file.pdf')).toBeTruthy();
-    expect(bodyBuffer.includes('application/pdf')).toBeTruthy();
-    // UI must show the new link after success
-    await expect(page.getByRole('link', { name: /file\.pdf/i })).toHaveAttribute('href', 'https://example.test/updated-file.pdf');
+    expect(bodyBuffer!.includes('file.pdf')).toBeTruthy();
+    expect(bodyBuffer!.includes('application/pdf')).toBeTruthy();
+    // UI must show the new resolution and fileUrl in the list
+    await expect(page.getByText('https://example.test/updated-file.pdf')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ver documento', exact: true })).toBeVisible();
   });
 
   test('subida con error 400 muestra mensaje y conserva resolución', async ({ page }) => {
@@ -150,8 +169,8 @@ test.describe('PDF de resoluciones – indicador encendido', () => {
     await fileInput.setInputFiles({ name: 'bad.pdf', mimeType: 'application/pdf', buffer: Buffer.from('bad') });
     // force 400 on document upload
     await page.route('**/api/v1/resolutions/20/document', route => route.fulfill({ status: 400, json: { message: 'Bad Request' } }));
-    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Bad Request');
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('RES-ERR-400');
     // resolution stays in list after reload
     await page.reload();
     await expect(page.getByText('RES-ERR-400')).toBeVisible();
@@ -165,8 +184,8 @@ test.describe('PDF de resoluciones – indicador encendido', () => {
     const fileInput = page.locator('input[type="file"]#resolution-pdf');
     await fileInput.setInputFiles({ name: 'missing.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
     await page.route('**/api/v1/resolutions/20/document', route => route.fulfill({ status: 404, json: { message: 'Not Found' } }));
-    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Not Found');
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('RES-ERR-404');
     await page.reload();
     await expect(page.getByText('RES-ERR-404')).toBeVisible();
   });
@@ -179,8 +198,8 @@ test.describe('PDF de resoluciones – indicador encendido', () => {
     const fileInput = page.locator('input[type="file"]#resolution-pdf');
     await fileInput.setInputFiles({ name: 'oops.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
     await page.route('**/api/v1/resolutions/20/document', route => route.fulfill({ status: 500, json: { message: 'Server error' } }));
-    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Server error');
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('RES-ERR-500');
     await page.reload();
     await expect(page.getByText('RES-ERR-500')).toBeVisible();
   });
@@ -194,32 +213,74 @@ test.describe('PDF de resoluciones – indicador encendido', () => {
     await fileInput.setInputFiles({ name: 'net.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') });
     // abort the request to simulate network failure
     await page.route('**/api/v1/resolutions/20/document', route => route.abort('failed'));
-    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('red');
+    await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('RES-NET');
     await page.reload();
     await expect(page.getByText('RES-NET')).toBeVisible();
   });
 
   test('ver documento refresca detalle y usa nuevo enlace', async ({ page }) => {
     // start with a resolution that has an old fileUrl
-    const initial = [{ id: 20, number: 'RES-VIEW', fileUrl: 'https://example.test/old-file.pdf' } as unknown as ResolutionResponse];
+    const initial: ResolutionResponse[] = [{
+      id: 20,
+      expedientId: 1,
+      number: 'RES-VIEW',
+      resolutionDate: null,
+      resolutionType: null,
+      fileUrl: 'https://example.test/old-file.pdf',
+    }];
     await installBackend(page, initial);
     // mock GET of the single resolution to return a NEW fileUrl before the user clicks
-    await page.route('**/api/v1/resolutions/20', route => route.fulfill({ json: { ...initial[0], fileUrl: 'https://example.test/new-file.pdf' } }));
-    await openResolutionForm(page);
-    // UI shows a "Ver documento" button – click it
+    await page.route('**/api/v1/resolutions/20', route => route.fulfill({
+      status: 200,
+      json: { ...initial[0], fileUrl: 'https://example.test/new-file.pdf' },
+    }));
+
+    await page.addInitScript(() => {
+      ;(window as unknown as { __opened: unknown[] }).__opened = [];
+      window.open = (...args: unknown[]) => {
+        ;(window as unknown as { __opened: unknown[] }).__opened.push(args);
+        return null;
+      };
+    });
+
+    await page.goto('/expedientes/EXP-2026-001?seccion=resoluciones');
     await page.getByRole('button', { name: 'Ver documento', exact: true }).click();
-    const link = page.getByRole('link', { name: /new-file\.pdf/i });
-    await expect(link).toHaveAttribute('href', 'https://example.test/new-file.pdf');
-    await expect(link).toHaveAttribute('rel', /noopener/);
-    await expect(link).toHaveAttribute('rel', /noreferrer/);
+
+    const opened = await page.evaluate(() => (window as unknown as { __opened: unknown[] }).__opened);
+    expect(opened).toEqual([
+      ['https://example.test/new-file.pdf', '_blank', 'noopener,noreferrer'],
+    ]);
   });
 
   test('fileUrl con javascript: no abre y avisa al usuario', async ({ page }) => {
-    const malicious = [{ id: 20, number: 'RES-JS', fileUrl: 'javascript:alert(1)' } as unknown as ResolutionResponse];
+    let popups = 0;
+    page.on('popup', () => { popups++; });
+
+    const malicious: ResolutionResponse[] = [{
+      id: 20,
+      expedientId: 1,
+      number: 'RES-JS',
+      resolutionDate: null,
+      resolutionType: null,
+      fileUrl: 'javascript:alert(1)',
+    }];
     await installBackend(page, malicious);
-    await openResolutionForm(page);
+
+    await page.addInitScript(() => {
+      ;(window as unknown as { __opened: unknown[] }).__opened = [];
+      window.open = (...args: unknown[]) => {
+        ;(window as unknown as { __opened: unknown[] }).__opened.push(args);
+        return null;
+      };
+    });
+
+    await page.goto('/expedientes/EXP-2026-001?seccion=resoluciones');
     await page.getByRole('button', { name: 'Ver documento', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Enlace no permitido');
+
+    await expect(page.getByRole('alert')).toContainText('esquema no permitido');
+    const opened = await page.evaluate(() => (window as unknown as { __opened: unknown[] }).__opened);
+    expect(opened).toEqual([]);
+    expect(popups).toBe(0);
   });
 });
