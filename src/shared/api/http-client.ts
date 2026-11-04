@@ -79,13 +79,14 @@ async function request<T>(
   expectedSuccessStatus?: number
 ): Promise<T> {
   const token = getAuthToken()
+  const multipart = body instanceof FormData
   const init: RequestInit = {
     method,
     headers: {
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(body === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }),
     signal,
   }
 
@@ -143,6 +144,14 @@ export function put<TResponse, TBody = unknown>(
   signal?: AbortSignal
 ): Promise<TResponse> {
   return request<TResponse>('PUT', url, body, signal)
+}
+
+export function postForm<T>(url: string, body: FormData, signal?: AbortSignal): Promise<T> {
+  return request<T>('POST', url, body, signal)
+}
+
+export function patch<TResponse, TBody = unknown>(url: string, body: TBody): Promise<TResponse> {
+  return request<TResponse>('PATCH', url, body)
 }
 
 export async function del(url: string, signal?: AbortSignal): Promise<void> {
