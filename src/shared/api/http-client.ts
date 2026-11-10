@@ -177,7 +177,7 @@ export function patch<TResponse, TBody = unknown>(
 }
 
 export async function del(url: string, signal?: AbortSignal, options: Omit<RequestOptions, 'signal'> = {}): Promise<void> {
-  await request<void>('DELETE', url, undefined, { signal, ...options })
+  await request<void>('DELETE', url, undefined, { expectStatus: [204], signal, ...options })
 }
 
 // Obtiene el token de autorización (JWT de Google o sesión activa).

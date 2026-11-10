@@ -11,7 +11,8 @@ panel modal en pantallas pequeñas, con cierre por Escape, fondo o selección.
 Rutas: `/login`, `/inicio`, `/expedientes`, `/docentes`, `/reportes` y `/administracion`.
 El inicio muestra indicadores, estados, próximas sustentaciones y expedientes
 recientes. Expedientes permite registrar, consultar y editar datos básicos.
-Docentes, reportes y administración cuentan con sus pantallas de demostración.
+Docentes y reportes conservan pantallas de demostración. Administración consume
+las APIs de carga histórica y accesos en sesión real.
 Todo el acceso es mock: no hay SDK de Google, peticiones
 de autenticación, tokens, contratos de API ni conexión al backend.
 Las referencias originales se conservan en `mockups/`.
@@ -174,7 +175,22 @@ descarga. Los textos se escriben como valores, no como fórmulas. ExcelJS se car
 bajo demanda al exportar; su paquete añade aproximadamente 256 KB comprimidos
 a esa descarga, separado de la carga inicial de la aplicación.
 
-## Administración (mock)
+## Administración con backend
+
+En sesión real, `/administracion` permite descargar la plantilla XLSX del backend,
+previsualizar con `POST /data-imports/preview`, confirmar explícitamente y consultar
+los lotes guardados. Solo se importan filas VALID; OBSERVED y REJECTED se omiten.
+Si se pierde la respuesta de confirmación, se consulta el lote antes de otra acción.
+La sección de accesos usa GET/POST /accesses y PATCH /accesses/{id}/active; los
+cambios se muestran tras respuesta válida del servidor. No permite desactivar
+la propia cuenta desde esta pantalla.
+
+Contrato y pedido al equipo backend en
+[ADMINISTRACION_PARA_BACKEND.md](docs/ADMINISTRACION_PARA_BACKEND.md).
+La integración mantiene pendientes dos errores HTTP del backend (500 en lugar de
+400 para plantilla inválida y de 409 para confirmación repetida).
+
+## Administración en demostración
 
 `/administracion` muestra la carga histórica; `?seccion=accesos` abre la simulación
 de accesos administrativos. La plantilla y los datos son de demostración.
