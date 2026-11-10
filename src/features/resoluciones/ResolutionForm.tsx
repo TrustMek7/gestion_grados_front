@@ -16,6 +16,7 @@ import type {
   ResolutionFormErrors,
 } from './resolution-form-model'
 import { useResolutionSave } from './hooks/use-resolution-save'
+import { RESOLUTION_PDF_MAX_BYTES, resolutionPdfEnabled, uploadResolutionDocument } from './api/resolution-document-service'
 
 interface ResolutionFormProps {
   initial?: ResolutionResponse
@@ -38,6 +39,9 @@ export function ResolutionForm({
   const [date, setDate] = useState(initialValues?.date ?? '')
   const [type, setType] = useState(initialValues?.type ?? '')
   const [fileUrl, setFileUrl] = useState(initialValues?.fileUrl ?? '')
+  const [pdfFile, setPdfFile] = useState<File | null>(null)
+  const [documentError, setDocumentError] = useState('')
+  const [documentBusy, setDocumentBusy] = useState(false)
   const [localErrors, setLocalErrors] = useState<ResolutionFormErrors>({})
   const typeListId = useId()
   const { save, saving, error, fieldErrors, clearError, clearFieldError } = useResolutionSave()
@@ -64,7 +68,21 @@ export function ResolutionForm({
     setLocalErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
     const saved = await save(initial ?? null, selectedExpedientId, values)
-    if (saved) onSaved(saved, initial === undefined)
+    if (!saved) return
+    if (pdfFile && resolutionPdfEnabled) {
+      setDocumentBusy(true)
+      setDocumentError('')
+      try {
+        await uploadResolutionDocument(saved.id, pdfFile)
+      } catch {
+        setDocumentError('La resolución sí quedó guardada, pero falló la subida del PDF. Puedes reintentar desde la edición de la resolución.')
+        onSaved(saved, initial === undefined)
+        setDocumentBusy(false)
+        return
+      }
+      setDocumentBusy(false)
+    }
+    onSaved(saved, initial === undefined)
   }
 
   return (
@@ -75,9 +93,10 @@ export function ResolutionForm({
           No hay expedientes del servidor disponibles para registrar resoluciones.
         </p>
       )}
-      <form noValidate onSubmit={submit} aria-busy={saving} className="mt-5 space-y-5">
+      <form noValidate onSubmit={submit} aria-busy={saving || documentBusy} className="mt-5 space-y-5">
         {summaryError && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{summaryError}</p>}
-        <fieldset disabled={saving} className="grid gap-5 sm:grid-cols-2">
+        {documentError && <p role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger">{documentError}</p>}
+        <fieldset disabled={saving || documentBusy} className="grid gap-5 sm:grid-cols-2">
           {initial ? (
             <InputField label="Expediente" value={expedientLabel} readOnly disabled />
           ) : (
@@ -139,7 +158,7 @@ export function ResolutionForm({
           </div>
           <div className="sm:col-span-2">
             <InputField
-              label="URL del documento"
+              label="Enlace al documento"
               type="url"
               value={fileUrl}
               onChange={(event) => {
@@ -149,14 +168,26 @@ export function ResolutionForm({
               error={errors.fileUrl}
               placeholder="https://example.com/documento.pdf"
             />
-            <p className="mt-2 text-xs text-muted">Enlace opcional al documento. No se sube ningún archivo.</p>
+            <p className="mt-2 text-xs text-muted">Enlace opcional registrado en la resolución.</p>
           </div>
+          {resolutionPdfEnabled && <div className="sm:col-span-2">
+            <label className="block text-sm font-medium" htmlFor="resolution-pdf">PDF de la resolución</label>
+            <input id="resolution-pdf" className="mt-1 block w-full text-sm" type="file" accept="application/pdf,.pdf" onChange={(event) => {
+              const selected = event.target.files?.[0] ?? null
+              if (selected && (selected.type !== 'application/pdf' || selected.size > RESOLUTION_PDF_MAX_BYTES)) {
+                setDocumentError(selected.type !== 'application/pdf' ? 'Selecciona un archivo PDF.' : 'El archivo supera el límite de 20 MB.')
+                event.target.value = ''
+                setPdfFile(null)
+              } else { setDocumentError(''); setPdfFile(selected) }
+            }} />
+            <p className="mt-1 text-xs text-muted">Hasta 20 MB. La carga depende del endpoint pendiente del backend.</p>
+          </div>}
         </fieldset>
         <div className="flex flex-wrap justify-end gap-3">
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>Cancelar</Button>
-          <Button type="submit" disabled={saving || noExpedients}>
+          <Button variant="secondary" onClick={onCancel} disabled={saving || documentBusy}>Cancelar</Button>
+          <Button type="submit" disabled={saving || documentBusy || noExpedients}>
             <Save size={16} aria-hidden="true" />
-            {saving ? 'Guardando…' : 'Guardar resolución'}
+            {saving || documentBusy ? 'Guardando…' : 'Guardar resolución'}
           </Button>
         </div>
       </form>

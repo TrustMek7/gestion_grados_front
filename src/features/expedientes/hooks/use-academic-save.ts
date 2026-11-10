@@ -6,7 +6,7 @@ import { getExpedientDetail } from '../api/expedients-service'
 import type { AcademicRequest } from '../api/academic-types'
 import type { ExpedientDetail } from '../api/api-types'
 
-type AcademicSection = 'advisor' | 'jury' | 'draws'
+type AcademicSection = 'advisor' | 'jury' | 'draws' | 'defense'
 const pending = new Set<number>()
 const listeners = new Map<number, Set<() => void>>()
 function notify(id: number) { listeners.get(id)?.forEach((listener) => listener()) }
@@ -49,10 +49,22 @@ export function useAcademicSave(
         setError('Esta sección cambió en el servidor. Recarga el expediente antes de guardar; tu borrador se conserva y no se envió ningún reemplazo.')
         return false
       }
-      const saved = await replaceAcademic(backendId, buildRequest(latest))
+      const response = await replaceAcademic(backendId, buildRequest(latest))
+      let saved = response
+      let refreshFailed = false
+      try {
+        saved = await getExpedientDetail(backendId)
+        if (saved.summary.id !== backendId) throw new Error('Detalle de otro expediente')
+      } catch {
+        // The PUT succeeded. Keep its canonical body visible but clearly report
+        // that a second-session refresh could not be confirmed.
+        saved = response
+        refreshFailed = true
+        setError(`${message} El servidor aceptó el cambio, pero no se pudo recargar el detalle. Los datos mostrados provienen de la respuesta de guardado; vuelve a cargar para confirmar el estado actual.`)
+      }
       sectionBaseline.current = saved[section]
       onSaved(saved)
-      setSuccess(message)
+      if (!refreshFailed) setSuccess(message)
       return true
     } catch (cause: unknown) {
       if (cause instanceof AcademicPreservationError) {

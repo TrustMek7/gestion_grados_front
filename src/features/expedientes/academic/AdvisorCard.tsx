@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { InputField } from '../../../shared/ui/InputField'
@@ -22,9 +23,16 @@ interface AdvisorCardProps {
 }
 
 export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, teachersLoading, teachersError, onRetryTeachers }: AdvisorCardProps) {
+  const [confirmRemove, setConfirmRemove] = useState(false)
+  const [resolutionNumber, setResolutionNumber] = useState('')
+  const [resolutionDate, setResolutionDate] = useState('')
+  const [resolutionType, setResolutionType] = useState('')
   const { values, update, isValid, toRequest, reset } = useAdvisorForm(detail)
   const { save, saving, error, success, fieldErrors } = useAcademicSave(backendId, detail, 'advisor', (saved) => {
     reset(saved)
+    setResolutionNumber('')
+    setResolutionDate('')
+    setResolutionType('')
     onSaved(saved)
   })
 
@@ -38,7 +46,15 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
         className="mt-4 space-y-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (isValid) void save(toRequest, 'Asesor guardado correctamente.')
+          if (isValid && (values.resolutionClientId !== 'new-resolution' || resolutionNumber.trim())) void save((latest) => {
+            const request = toRequest(latest)
+            if (values.resolutionClientId === 'new-resolution') {
+              const clientId = 'new-advisor-resolution'
+              request.resolutions.push({ id: null, clientId, number: resolutionNumber.trim(), date: resolutionDate || null, type: resolutionType.trim() || null })
+              if (request.advisor) request.advisor.resolutionClientId = clientId
+            }
+            return request
+          }, 'Asesor guardado correctamente.')
         }}
       >
         <div className="grid gap-4 lg:grid-cols-2">
@@ -59,12 +75,18 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
             disabled={!canManage || saving}
           >
             <option value="">Sin resolución</option>
+            <option value="new-resolution">Crear resolución nueva en este guardado</option>
             {detail.resolutions.map((resolution) => (
               <option key={resolution.id} value={resolutionClientId(resolution.id)}>
                 {resolution.number}
               </option>
             ))}
           </SelectField>
+          {values.resolutionClientId === 'new-resolution' && <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+            <InputField label="Número de resolución nueva" required maxLength={100} value={resolutionNumber} onChange={(event) => setResolutionNumber(event.target.value)} disabled={!canManage || saving} />
+            <InputField label="Fecha de resolución nueva (opcional)" type="date" value={resolutionDate} onChange={(event) => setResolutionDate(event.target.value)} disabled={!canManage || saving} />
+            <InputField label="Tipo de resolución nueva (opcional)" maxLength={50} value={resolutionType} onChange={(event) => setResolutionType(event.target.value)} disabled={!canManage || saving} />
+          </div>}
           <p className="text-xs text-muted">
             Vinculación actual: {detail.advisor?.resolutionNumber ?? 'sin resolución'}.
             {' '}El vínculo se actualiza al guardar el asesor.
@@ -78,16 +100,21 @@ export function AdvisorCard({ backendId, detail, canManage, onSaved, teachers, t
           />
         </div>
         {canManage && <div className="flex flex-wrap justify-end gap-2">
-          {detail.advisor && (
+          {detail.advisor && !confirmRemove && (
             <Button
               variant="secondary"
               disabled={saving}
-              onClick={() => void save((latest) => withAdvisor(latest, null), 'Asesor eliminado correctamente.')}
+              onClick={() => setConfirmRemove(true)}
             >
               Quitar asesor
             </Button>
           )}
-          <Button type="submit" disabled={!isValid || saving}>
+          {detail.advisor && confirmRemove && <>
+            <span className="self-center text-sm text-warning">¿Quitar la asignación del asesor?</span>
+            <Button variant="secondary" disabled={saving} onClick={() => setConfirmRemove(false)}>Cancelar</Button>
+            <Button disabled={saving} onClick={() => void save((latest) => withAdvisor(latest, null), 'Asesor eliminado correctamente.')}>Confirmar eliminación</Button>
+          </>}
+          <Button type="submit" disabled={!isValid || saving || (values.resolutionClientId === 'new-resolution' && !resolutionNumber.trim())}>
             {saving ? 'Guardando…' : 'Guardar asesor'}
           </Button>
         </div>}

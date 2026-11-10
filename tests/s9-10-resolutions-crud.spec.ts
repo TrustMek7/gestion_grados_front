@@ -277,7 +277,7 @@ async function fillCreateForm(page: Page, values: {
   await page.getByRole('textbox', { name: 'Número de resolución' }).fill(values.number)
   if (values.date) await page.getByLabel('Fecha de resolución (opcional)', { exact: true }).fill(values.date)
   if (values.type) await page.getByLabel('Tipo de resolución', { exact: true }).fill(values.type)
-  if (values.fileUrl) await page.getByLabel('URL del documento', { exact: true }).fill(values.fileUrl)
+  if (values.fileUrl) await page.getByLabel('Enlace al documento', { exact: true }).fill(values.fileUrl)
 }
 
 async function openDeleteDialog(page: Page, number = resolution.number) {
@@ -292,7 +292,7 @@ test('crea una resolución con expediente del servidor y tipo libre', async ({ p
   await openResolutions(page, state)
   await openCreateForm(page)
 
-  await expect(page.getByLabel('URL del documento', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Enlace al documento', { exact: true })).toBeVisible()
   await expect(page.locator('datalist option[value="Asesor"]')).toHaveCount(1)
   await fillCreateForm(page, {
     number: 'RES-2026-020',
@@ -324,7 +324,7 @@ test('edita sin cambiar expediente y conserva el fileUrl existente', async ({ pa
   const expedient = page.getByLabel('Expediente', { exact: true })
   await expect(expedient).toBeDisabled()
   await expect(expedient).toHaveValue('EXP-2026-001')
-  await expect(page.getByLabel('URL del documento', { exact: true })).toHaveValue('https://example.test/res-010.pdf')
+  await expect(page.getByLabel('Enlace al documento', { exact: true })).toHaveValue('https://example.test/res-010.pdf')
   await page.getByRole('textbox', { name: 'Número de resolución' }).fill('RES-2026-010-B')
   await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
 
@@ -452,7 +452,7 @@ test('conserva los campos y la lista ante errores de alta 500 y red', async ({ p
     await expect(page.getByRole('textbox', { name: 'Número de resolución' })).toHaveValue('RES-2026-022')
     await expect(page.getByLabel('Fecha de resolución (opcional)', { exact: true })).toHaveValue('2026-10-04')
     await expect(page.getByLabel('Tipo de resolución', { exact: true })).toHaveValue('Acuerdo especial')
-    await expect(page.getByLabel('URL del documento', { exact: true })).toHaveValue('https://example.test/acuerdo.pdf')
+    await expect(page.getByLabel('Enlace al documento', { exact: true })).toHaveValue('https://example.test/acuerdo.pdf')
     await expect(page.locator('tbody tr')).toHaveCount(0)
     await expect(page.getByText(/registrada correctamente/)).toHaveCount(0)
   }
@@ -478,7 +478,7 @@ test('conserva los campos y la lista ante errores de edición 500 y red', async 
     await expect(page.getByRole('textbox', { name: 'Número de resolución' })).toHaveValue(attemptedNumber)
     await expect(page.getByLabel('Fecha de resolución (opcional)', { exact: true })).toHaveValue('2026-03-02')
     await expect(page.getByLabel('Tipo de resolución', { exact: true })).toHaveValue('Asesor')
-    await expect(page.getByLabel('URL del documento', { exact: true })).toHaveValue('https://example.test/res-010.pdf')
+    await expect(page.getByLabel('Enlace al documento', { exact: true })).toHaveValue('https://example.test/res-010.pdf')
     await expect(page.locator('tbody tr')).toHaveCount(1)
     await expect(page.locator('tbody tr')).toContainText('RES-2026-010')
     await expect(page.locator('tbody tr')).not.toContainText(attemptedNumber)

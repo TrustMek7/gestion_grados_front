@@ -119,6 +119,7 @@ test('bloquea guardados paralelos y limpia el formulario al quitar asesor', asyn
   await openAssignments(page, state, 'ADMIN_GT')
   try {
     await page.getByRole('button', { name: 'Quitar asesor', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirmar eliminación', exact: true }).click()
     await expect.poll(() => state.academicCalls.length).toBe(1)
     await expect(page.getByRole('button', { name: 'Guardando…', exact: true })).toHaveCount(2)
     for (const button of await page.getByRole('button', { name: 'Guardando…', exact: true }).all()) await expect(button).toBeDisabled()
@@ -323,6 +324,22 @@ test('guarda el asesor y preserva jurado, sorteos, defensa y resoluciones', asyn
   expect(body.defense).toEqual({ date: '2026-09-20', result: 'Aprobado' })
 })
 
+test('crea resolución y la vincula al asesor en un único PUT académico', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByLabel('Resolución de designación (opcional)').selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva').fill('RES-ATOMIC-001')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').fill('2026-03-20')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').fill('Designación')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Asesor guardado correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  const payload = state.academicCalls[0]!
+  expect(payload.resolutions.at(-1)).toEqual({ id: null, clientId: 'new-advisor-resolution', number: 'RES-ATOMIC-001', date: '2026-03-20', type: 'Designación' })
+  expect(payload.advisor?.resolutionClientId).toBe('new-advisor-resolution')
+  expect(state.nextResolutionId).toBe(12)
+})
+
 test('valida docente y cargo unicos y guarda los cargos en mayusculas', async ({ page }) => {
   const state = createState()
   await openAssignments(page, state, 'ADMIN_GT')
@@ -370,7 +387,7 @@ test('sin ADMIN_GT no se abre la asignacion academica', async ({ page }) => {
   expect(state.academicCalls).toHaveLength(0)
 })
 
-test('resoluciones y sorteos muestran datos del backend; sustentación conserva su placeholder', async ({ page }) => {
+test('resoluciones, sorteos y sustentación muestran datos del backend', async ({ page }) => {
   const state = createState()
   await openExpedient(page, state, 'ADMIN_GT')
   const nav = page.getByRole('navigation', { name: 'Secciones del expediente' })
@@ -381,7 +398,103 @@ test('resoluciones y sorteos muestran datos del backend; sustentación conserva 
   await expect(page.getByRole('heading', { name: 'Resultados de sorteos externos' })).toBeVisible()
   await expect(page.getByLabel('Fecha del sorteo 1')).toHaveValue('2026-04-01')
   await nav.getByRole('link', { name: 'Sustentación', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Sección aún no disponible', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sustentación', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Fecha de sustentación')).toHaveValue('2026-09-20')
+})
+
+test('guarda sustentación con payload completo y recarga el detalle del servidor', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sustentación', exact: true }).click()
+  await page.getByLabel('Fecha de sustentación').fill('2026-10-01')
+  await page.getByLabel('Resultado (opcional)').fill('Pendiente')
+  await page.getByRole('button', { name: 'Guardar sustentación', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sustentación guardada correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  expect(state.academicCalls[0]?.defense).toEqual({ date: '2026-10-01', result: 'Pendiente' })
+  expect(state.academicCalls[0]?.advisor?.id).toBe(5)
+  expect(state.academicCalls[0]?.jury?.map((member) => member.id)).toEqual([6, 7])
+})
+
+test('a las 23:30 de Lima rechaza mañana si el resultado no es Pendiente', async ({ page }) => {
+  const state = createState()
+  await page.clock.install({ time: new Date('2026-05-01T04:30:00.000Z') })
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sustentación', exact: true }).click()
+  await page.getByLabel('Fecha de sustentación').fill('2026-05-01')
+  await page.getByLabel('Resultado (opcional)').fill('Aprobado')
+  await expect(page.getByRole('alert')).toContainText('fecha futura')
+  await expect(page.getByRole('button', { name: 'Guardar sustentación', exact: true })).toBeDisabled()
+  expect(state.academicCalls).toHaveLength(0)
+  await page.getByLabel('Resultado (opcional)').fill('Pendiente')
+  await expect(page.getByRole('button', { name: 'Guardar sustentación', exact: true })).toBeEnabled()
+})
+
+test('guarda los cuatro cargos y resolución nueva vinculada al jurado en un PUT', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByRole('button', { name: 'Agregar integrante', exact: true }).click()
+  await page.getByLabel('Docente *', { exact: true }).nth(3).selectOption('4')
+  await page.getByRole('button', { name: 'Agregar integrante', exact: true }).click()
+  await page.getByLabel('Docente *', { exact: true }).nth(4).selectOption('1')
+  await page.getByLabel('Resolución de designación del integrante 3 (opcional)', { exact: true }).selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva del integrante 3').fill('RES-JURY-NEW')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').nth(0).fill('2026-05-02')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').nth(0).fill('Jurado')
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Jurado guardado correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  const body = state.academicCalls[0]!
+  expect(body.jury?.map((member) => member.role)).toEqual(['PRESIDENTE', 'SECRETARIO', 'VOCAL', 'ACCESITARIO'])
+  const linkedClientId = body.jury?.[2]?.resolutionClientId
+  expect(linkedClientId).toMatch(/^new-jury-/)
+  expect(body.resolutions.at(-1)).toEqual({ id: null, clientId: linkedClientId, number: 'RES-JURY-NEW', date: '2026-05-02', type: 'Jurado' })
+  expect(state.nextResolutionId).toBe(12)
+  expect(body.advisor?.id).toBe(5)
+  expect(body.draws[0]?.id).toBe(8)
+  expect(body.defense?.date).toBe('2026-09-20')
+})
+
+test('guarda jurado vacío como null y conserva el resto del agregado', async ({ page }) => {
+  const state = createState()
+  state.detail.jury = []
+  await openAssignments(page, state, 'ADMIN_GT')
+  await expect(page.getByText('Puedes guardar el jurado vacío.')).toBeVisible()
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Jurado guardado correctamente.')
+  expect(state.academicCalls[0]?.jury).toBeNull()
+  expect(state.academicCalls[0]?.advisor?.id).toBe(5)
+  expect(state.academicCalls[0]?.draws[0]?.id).toBe(8)
+  expect(state.academicCalls[0]?.defense?.date).toBe('2026-09-20')
+})
+
+test('crea resoluciones nuevas y las vincula al sorteo existente y al nuevo en un PUT', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByLabel('Resolución del sorteo 1 (opcional)').selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva del sorteo 1').fill('RES-DRAW-OLD')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').nth(0).fill('2026-05-03')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').nth(0).fill('Sorteo')
+  await page.getByLabel('Fecha del nuevo sorteo').fill('2026-05-04')
+  await page.getByLabel('Resolución del nuevo sorteo (opcional)').selectOption('new-resolution')
+  await page.getByLabel('Número de resolución nueva').nth(1).fill('RES-DRAW-NEW')
+  await page.getByLabel('Fecha de resolución nueva (opcional)').nth(1).fill('2026-05-04')
+  await page.getByLabel('Tipo de resolución nueva (opcional)').nth(1).fill('Sorteo')
+  await page.getByRole('group', { name: 'Docentes seleccionados en el nuevo sorteo' }).getByLabel('Docente Cuatro').check()
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  const body = state.academicCalls[0]!
+  expect(body.draws.map((draw) => [draw.id, draw.resolutionClientId])).toEqual([[8, 'new-draw-8'], [null, 'new-draw-new']])
+  expect(body.resolutions.slice(-2)).toEqual([
+    { id: null, clientId: 'new-draw-8', number: 'RES-DRAW-OLD', date: '2026-05-03', type: 'Sorteo' },
+    { id: null, clientId: 'new-draw-new', number: 'RES-DRAW-NEW', date: '2026-05-04', type: 'Sorteo' },
+  ])
+  expect(state.nextResolutionId).toBe(12)
+  expect(body.advisor?.id).toBe(5)
+  expect(body.jury?.map((member) => member.id)).toEqual([6, 7])
+  expect(body.defense?.date).toBe('2026-09-20')
 })
 
 test('crea una resolución desde el detalle y actualiza la lista del expediente', async ({ page }) => {
@@ -392,7 +505,7 @@ test('crea una resolución desde el detalle y actualiza la lista del expediente'
   await page.getByLabel('Expediente', { exact: true }).selectOption('1')
   await page.getByLabel('Número de resolución').fill('RES-DETALLE-003')
   await page.getByLabel('Tipo de resolución').fill('Designación de asesor')
-  await page.getByLabel('URL del documento').fill('https://example.test/resolucion.pdf')
+  await page.getByLabel('Enlace al documento').fill('https://example.test/resolucion.pdf')
   await page.getByRole('button', { name: 'Guardar resolución', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Resolución RES-DETALLE-003 registrada correctamente.')
   await expect(page.getByText('RES-DETALLE-003', { exact: true })).toBeVisible()
@@ -498,4 +611,193 @@ test('muestra el error del detalle y permite reintentar', async ({ page }) => {
   await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Datos generales', exact: true })).toBeVisible()
   expect(state.detailRequests).toBeGreaterThanOrEqual(2)
+})
+
+
+test('PUT academic 400 con validationErrors muestra mensaje y errores de campo conservando borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 400,
+        json: {
+          status: 400,
+          error: 'Bad Request',
+          message: 'Datos de asesor inválidos',
+          validationErrors: { 'advisor.teacherId': 'Docente no válido' },
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Datos de asesor inválidos')
+  await expect(page.getByRole('alert')).toContainText('advisor.teacherId: Docente no válido')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 404 muestra mensaje del servidor sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 404,
+        json: {
+          status: 404,
+          error: 'Not Found',
+          message: 'Expediente no encontrado',
+          validationErrors: {},
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Expediente no encontrado')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 409 muestra mensaje del servidor sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 409,
+        json: {
+          status: 409,
+          error: 'Conflict',
+          message: 'Conflicto de versiones',
+          validationErrors: {},
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Conflicto de versiones')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 500 muestra mensaje del servidor sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({
+        status: 500,
+        json: {
+          status: 500,
+          error: 'Internal Server Error',
+          message: 'Error interno del servidor',
+          validationErrors: {},
+        },
+      })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Error interno del servidor')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic con red caída muestra error sin éxito falso y conserva borrador', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      await route.abort('failed')
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('No se pudo conectar con el servidor')
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+  expect(state.detail.advisor?.teacherId).toBe(1)
+})
+
+test('PUT academic 2xx con GET de recarga fallido muestra aviso explícito', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  let putDone = false
+  await page.route('**/api/v1/expedients/1/detail', async (route) => {
+    if (putDone) {
+      await route.fulfill({ status: 503, json: { message: 'Fallo al recargar' } })
+    } else {
+      await route.fulfill({ json: state.detail })
+    }
+  })
+  await page.route('**/api/v1/expedients/1/academic', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as AcademicRequest
+      state.academicCalls.push(body)
+      state.detail = detailFromRequest(state.detail, body)
+      putDone = true
+      await route.fulfill({ status: 200, json: state.detail })
+    } else {
+      await route.fallback()
+    }
+  })
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('no se pudo recargar el detalle')
+  await expect(page.getByRole('alert')).toContainText('Los datos mostrados provienen de la respuesta de guardado')
+  await expect(page.getByRole('status')).toHaveCount(0)
+})
+
+test('page.reload() con el mock actualizado muestra lo guardado', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('2')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Asesor guardado correctamente.')
+  await page.reload()
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('2')
+})
+
+test('quitar el único sorteo envía draws vacío y conserva las otras secciones', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByRole('button', { name: 'Quitar sorteo', exact: true }).click()
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  expect(state.academicCalls).toHaveLength(1)
+  const payload = state.academicCalls[0]!
+  expect(payload.draws).toEqual([])
+  expect(payload.advisor?.teacherId).toBe(1)
+  expect(payload.jury).toHaveLength(2)
+  expect(payload.resolutions).toHaveLength(2)
+  expect(payload.defense).toEqual({ date: '2026-09-20', result: 'Aprobado' })
+})
+
+test('sorteo existente sin docentes no permite guardar y no realiza PUT', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  await page.getByRole('group', { name: 'Sorteo 1' }).getByLabel('Docente Dos').uncheck()
+  await expect(page.getByRole('alert')).toContainText('Cada sorteo conservado debe tener al menos un docente seleccionado.')
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeDisabled()
+  expect(state.academicCalls).toHaveLength(0)
 })

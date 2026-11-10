@@ -18,6 +18,11 @@ Las referencias originales se conservan en `mockups/`.
 
 ## Requisitos y ejecución
 
+La carga de PDF de resoluciones queda desactivada por defecto. Para habilitar el
+control experimental en desarrollo, define `VITE_FEATURE_RESOLUTION_PDF=true` en
+tu entorno local. Requiere el endpoint backend pendiente N1; sin ese endpoint la
+resolución se guarda, pero la subida informa el error y no afirma éxito.
+
 Node.js 22.13 o superior de la rama 22, o Node.js 24 o superior, y npm.
 
 Desde `gestion_grados_front`:

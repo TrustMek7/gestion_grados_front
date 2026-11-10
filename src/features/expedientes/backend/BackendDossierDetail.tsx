@@ -16,6 +16,7 @@ import { BackendGeneralSection } from './BackendGeneralSection'
 import { BackendStatusSection } from './BackendStatusSection'
 import { BackendSectionPlaceholder } from './BackendSectionPlaceholder'
 import { BackendResolutionsSection } from './BackendResolutionsSection'
+import { BackendDefenseSection } from './BackendDefenseSection'
 import { isBackendSection } from './backend-sections'
 
 export function BackendDossierDetail({ backendId, record }: { backendId: number; record: Dossier }) {
@@ -77,7 +78,8 @@ export function BackendDossierDetail({ backendId, record }: { backendId: number;
           onSaved={handleSaved}
         />
       )}
-      {detail && section !== 'general' && section !== 'asignaciones' && section !== 'resoluciones' && section !== 'sorteos' && <BackendSectionPlaceholder />}
+      {detail && section === 'sustentacion' && <BackendDefenseSection backendId={backendId} detail={detail} canManage={canManage} onSaved={handleSaved} />}
+      {detail && section !== 'general' && section !== 'asignaciones' && section !== 'resoluciones' && section !== 'sorteos' && section !== 'sustentacion' && <BackendSectionPlaceholder />}
     </div>
   )
 }
