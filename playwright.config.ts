@@ -20,12 +20,14 @@ export default defineConfig({
   },
   projects: [
     {
+      // El PDF de resoluciones está activo por defecto.
       name: 'default',
-      testIgnore: ['**/s9-10-resolution-document-on.spec.ts'],
+      grepInvert: /indicador apagado/,
     },
     {
-      name: 'pdf-on',
-      testMatch: ['**/s9-10-resolution-document-on.spec.ts'],
+      name: 'pdf-off',
+      testMatch: ['**/s9-10-resolution-document.spec.ts'],
+      grep: /indicador apagado/,
       use: {
         baseURL: `http://127.0.0.1:4174`,
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
@@ -45,7 +47,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:4174',
       reuseExistingServer: false,
       env: {
-        VITE_FEATURE_RESOLUTION_PDF: 'true',
+        VITE_FEATURE_RESOLUTION_PDF: 'false',
       },
     },
   ],

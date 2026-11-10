@@ -136,6 +136,26 @@ async function request<T>(
   }
 }
 
+/** Descarga binaria autenticada (p. ej. PDF), con el mismo tratamiento de 401/403 y errores. */
+export async function getBlob(url: string, accept: string, signal?: AbortSignal): Promise<Blob> {
+  const token = getStoredToken()
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: accept, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof TypeError) throw new NetworkError(error.message)
+    throw error
+  }
+  notifyAuthorizationFailure(response.status, token)
+  const apiError = await parseJsonOrError(response)
+  if (apiError) throw apiError
+  return response.blob()
+}
+
 export function get<T>(url: string, signal?: AbortSignal, options: Omit<RequestOptions, 'signal'> = {}): Promise<T> {
   return request<T>('GET', url, undefined, { signal, ...options })
 }

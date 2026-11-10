@@ -7,7 +7,7 @@ import type { ResolutionResponse } from '../../resoluciones/api/resolution-types
 import { getExpedientDetail } from '../api/expedients-service'
 import { ResolutionForm } from '../../resoluciones/ResolutionForm'
 import { ResolutionDeleteDialog } from '../../resoluciones/ResolutionDeleteDialog'
-import { reloadResolution } from '../../resoluciones/api/resolution-document-service'
+import { downloadResolutionDocument, reloadResolution, storedDocumentId } from '../../resoluciones/api/resolution-document-service'
 
 interface BackendResolutionsSectionProps {
   backendId: number
@@ -27,6 +27,17 @@ function toResolutionResponse(resolution: ExpedientResolution, expedientId: numb
   }
 }
 
+function saveFile(blob: Blob, filename: string) {
+  const href = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = href
+  anchor.download = filename.replace(/[\\/:*?"<>|]+/g, '-')
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+}
+
 export function BackendResolutionsSection({ backendId, detail, canManage, onSaved }: BackendResolutionsSectionProps) {
   const [editing, setEditing] = useState<ResolutionResponse>()
   const [creating, setCreating] = useState(false)
@@ -42,7 +53,13 @@ export function BackendResolutionsSection({ backendId, detail, canManage, onSave
       if (!current.fileUrl) { setDocumentError('Esta resolución no tiene un documento disponible.'); return }
       const url = new URL(current.fileUrl)
       if (url.protocol !== 'http:' && url.protocol !== 'https:') { setDocumentError('El enlace tiene un esquema no permitido y no se abrirá.'); return }
-      window.open(url.toString(), '_blank', 'noopener,noreferrer')
+      const storedId = storedDocumentId(current.fileUrl)
+      if (storedId === null) { window.open(url.toString(), '_blank', 'noopener,noreferrer'); return }
+      try {
+        saveFile(await downloadResolutionDocument(storedId), `${current.number}.pdf`)
+      } catch {
+        setDocumentError('No se pudo descargar el PDF almacenado. Vuelve a intentarlo.')
+      }
     } catch {
       setDocumentError('No se pudo releer la resolución para abrir el documento.')
     }

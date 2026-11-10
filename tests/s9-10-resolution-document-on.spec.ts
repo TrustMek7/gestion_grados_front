@@ -284,3 +284,42 @@ test.describe('PDF de resoluciones – indicador encendido', () => {
     expect(popups).toBe(0);
   });
 });
+
+test.describe('PDF almacenado en el backend', () => {
+  test('se descarga con Authorization y no se abre como enlace público', async ({ page }) => {
+    const stored: ResolutionResponse[] = [{
+      id: 20,
+      expedientId: 1,
+      number: 'RES/STORED',
+      resolutionDate: null,
+      resolutionType: null,
+      fileUrl: 'http://localhost:8080/api/v1/resolutions/20/document',
+    }];
+    await installBackend(page, stored);
+    await page.route('**/api/v1/resolutions/20', route => route.fulfill({ json: stored[0] }));
+    let headers: Record<string, string> = {};
+    await page.route('**/api/v1/resolutions/20/document', route => {
+      headers = route.request().headers();
+      return route.fulfill({ status: 200, contentType: 'application/pdf', body: Buffer.from('%PDF-1.7\n%%EOF') });
+    });
+    await page.addInitScript(() => {
+      ;(window as unknown as { __opened: unknown[] }).__opened = [];
+      window.open = (...args: unknown[]) => {
+        ;(window as unknown as { __opened: unknown[] }).__opened.push(args);
+        return null;
+      };
+    });
+    await page.goto('/expedientes/EXP-2026-001?seccion=resoluciones');
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Ver documento', exact: true }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe('RES-STORED.pdf');
+    expect(headers.authorization).toMatch(/^Bearer /);
+    expect(headers.accept).toBe('application/pdf');
+    expect(await page.evaluate(() => (window as unknown as { __opened: unknown[] }).__opened)).toEqual([]);
+
+    await page.route('**/api/v1/resolutions/20/document', route => route.fulfill({ status: 500, json: { message: 'x' } }));
+    await page.getByRole('button', { name: 'Ver documento', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('No se pudo descargar el PDF almacenado');
+  });
+});
