@@ -23,12 +23,14 @@ function readCreationState(value: unknown): ExpedientCreationState | null {
     ? value.pendingResearchWork
     : undefined
   const researchError = typeof value.researchError === 'string' ? value.researchError : undefined
+  const resolutionError = typeof value.resolutionError === 'string' ? value.resolutionError : undefined
   return {
     saved: true,
     expedientId: value.expedientId,
     number: value.number,
     ...(pendingResearchWork ? { pendingResearchWork } : {}),
     ...(researchError ? { researchError } : {}),
+    ...(resolutionError ? { resolutionError } : {}),
   }
 }
 

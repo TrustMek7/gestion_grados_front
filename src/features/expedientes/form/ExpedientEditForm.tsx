@@ -236,6 +236,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
       {catalogs.error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger"><span>{catalogs.error}</span><Button variant="secondary" onClick={catalogs.reload}>Reintentar catálogos</Button></div>}
       {hasErrors && <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger focus:outline-2 focus:outline-offset-2 focus:outline-danger"><p className="font-semibold">No se pudieron guardar todos los cambios</p>{serverError && <p className="mt-1">{serverError}</p>}{fieldErrorList.length > 0 && <ul className="mt-2 list-inside list-disc">{fieldErrorList.map((message) => <li key={message}>{message}</li>)}</ul>}</div>}
       {successMessage && <p role="status" className="rounded-lg border border-success/30 bg-success-soft p-4 text-sm text-success">{successMessage}</p>}
+      {creationNotice?.resolutionError && <p role="alert" className="rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm text-warning">{creationNotice.resolutionError}</p>}
 
       <form noValidate onSubmit={submit} className="space-y-5">
         <ExpedientDataSection values={draft} errors={errors} update={update} disabled={catalogsLoading || submitting} modalities={catalogs.modalities} statuses={catalogs.statuses} />

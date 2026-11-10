@@ -10,6 +10,8 @@ import { listGraduates } from '../api/graduates-service'
 import type { GraduateResponse } from '../api/api-types'
 import { createCompleteExpedient, createExpedient } from '../api/expedients-service'
 import { createResearchWork } from '../api/research-works-service'
+import { createResolution } from '../../resoluciones/api/resolutions-service'
+import { uploadResolutionDocument } from '../../resoluciones/api/resolution-document-service'
 import {
   mapFormToExpedientRequest,
   mapFormToCompleteExpedientRequest,
@@ -22,6 +24,9 @@ import { today } from '../dossier-model'
 import { ExpedientDataSection } from './ExpedientDataSection'
 import { GraduateSection } from './GraduateSection'
 import type { ExpedientDraft } from './form-types'
+import { InitialResolutionSection } from './InitialResolutionSection'
+import { emptyInitialResolution, hasInitialResolution, validateInitialResolution } from './initial-resolution'
+import type { InitialResolution, InitialResolutionErrors } from './initial-resolution'
 
 export interface PendingResearchWork {
   title: string
@@ -34,6 +39,8 @@ export interface ExpedientCreationState {
   number: string
   pendingResearchWork?: PendingResearchWork
   researchError?: string
+  /** El expediente se creó, pero la resolución inicial o su PDF no se guardaron. */
+  resolutionError?: string
 }
 
 const initialDraft: ExpedientDraft = {
@@ -69,6 +76,8 @@ export function ExpedientForm() {
   const [graduatesError, setGraduatesError] = useState<string | null>(null)
   const [graduateQuery, setGraduateQuery] = useState('')
   const [graduateReload, setGraduateReload] = useState(0)
+  const [resolution, setResolution] = useState<InitialResolution>(emptyInitialResolution)
+  const [resolutionErrors, setResolutionErrors] = useState<InitialResolutionErrors>({})
   const catalogs = useCatalogs()
 
   useEffect(() => {
@@ -119,12 +128,49 @@ export function ExpedientForm() {
     setServerError(requestErrorMessage(error))
   }
 
+  function updateResolution(value: InitialResolution) {
+    setResolution(value)
+    setResolutionErrors({})
+    setServerError('')
+  }
+
+  /** Registra la resolución inicial y su PDF; devuelve el aviso si algo no se guardó. */
+  async function saveInitialResolution(expedientId: number): Promise<string | undefined> {
+    if (!hasInitialResolution(resolution)) return undefined
+    const detail = (error: unknown) => {
+      const message = requestErrorMessage(error)
+      return message ? `: ${message}` : '.'
+    }
+    let created
+    try {
+      created = await createResolution({
+        expedientId,
+        number: resolution.number.trim(),
+        resolutionDate: resolution.date || null,
+        resolutionType: resolution.type.trim() || null,
+        fileUrl: null,
+      })
+    } catch (error) {
+      return `La resolución ${resolution.number.trim()} no se guardó${detail(error)} Regístrala desde la sección Resoluciones del expediente.`
+    }
+    if (!resolution.pdf) return undefined
+    try {
+      await uploadResolutionDocument(created.id, resolution.pdf)
+    } catch (error) {
+      return `La resolución ${created.number} se guardó, pero su PDF no se pudo subir${detail(error)} Súbelo desde la sección Resoluciones del expediente.`
+    }
+    return undefined
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setServerError('')
     const validationErrors = validateExpedientForm({ ...draft, existingResearchTitle: null })
+    const initialResolutionErrors = validateInitialResolution(resolution)
     setErrors(validationErrors)
-    if (Object.keys(validationErrors).length > 0) {
+    setResolutionErrors(initialResolutionErrors)
+    if (Object.keys(initialResolutionErrors).length > 0) setServerError('Revisa los datos de la resolución.')
+    if (Object.keys(validationErrors).length > 0 || Object.keys(initialResolutionErrors).length > 0) {
       focusErrorSummary()
       return
     }
@@ -134,10 +180,12 @@ export function ExpedientForm() {
       if (draft.graduateMode === 'new') {
         const modalityName = catalogs.modalities.find((item) => item.id === Number(draft.modalityId))?.name ?? null
         const detail = await createCompleteExpedient(mapFormToCompleteExpedientRequest(draft, modalityName))
+        const resolutionError = await saveInitialResolution(detail.summary.id)
         const completionState: ExpedientCreationState = {
           saved: true,
           expedientId: detail.summary.id,
           number: detail.summary.number,
+          ...(resolutionError ? { resolutionError } : {}),
         }
         navigate(`/expedientes/${detail.summary.id}/editar`, { replace: true, state: completionState })
         return
@@ -146,11 +194,13 @@ export function ExpedientForm() {
       const graduateId = Number(draft.graduateId)
       const modalityName = catalogs.modalities.find((item) => item.id === Number(draft.modalityId))?.name ?? null
       const createdExpedient = await createExpedient(mapFormToExpedientRequest(draft, graduateId))
+      const resolutionError = await saveInitialResolution(createdExpedient.id)
 
       const completionState: ExpedientCreationState = {
         saved: true,
         expedientId: createdExpedient.id,
         number: createdExpedient.number,
+        ...(resolutionError ? { resolutionError } : {}),
       }
 
       if (draft.researchTitle.trim()) {
@@ -254,6 +304,8 @@ export function ExpedientForm() {
             {errors.researchTitle && <p id="research-title-error" className="mt-1.5 text-xs text-danger">{errors.researchTitle}</p>}
           </div>
         </Card>
+
+        <InitialResolutionSection value={resolution} errors={resolutionErrors} disabled={submitting} onChange={updateResolution} />
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-4">
           <Link to="/expedientes" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:bg-brand-soft/40">Cancelar</Link>
