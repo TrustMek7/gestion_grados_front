@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { CircleAlert, ClipboardList, FolderOpen, GraduationCap, RefreshCw } from 'lucide-react'
-import { catalogsApi, dashboardApi } from '../../services/api'
-import type { BackendExpedientSummary, DashboardMetrics } from '../../services/api'
+import { getSchools } from '../expedientes/api/catalogs-service'
+import { getDashboardMetrics } from './api/dashboard-service'
+import type { DashboardMetrics } from './api/dashboard-service'
+import type { ExpedientSummary } from '../expedientes/api/api-types'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Badge } from '../../shared/ui/Badge'
 import { Button } from '../../shared/ui/Button'
@@ -47,7 +49,7 @@ export function ServerDashboardPage() {
 
   useEffect(() => {
     let active = true
-    catalogsApi.getSchools().then((items) => {
+    getSchools().then((items) => {
       if (active) setCatalog({ attempt: schoolAttempt, items })
     }).catch(() => { if (active) setCatalog({ attempt: schoolAttempt, items: [], error: 'No se pudieron cargar las escuelas.' }) })
     return () => { active = false }
@@ -55,7 +57,7 @@ export function ServerDashboardPage() {
   useEffect(() => {
     if (!validYear) return
     const controller = new AbortController()
-    dashboardApi.getMetrics(year, school, controller.signal).then(validateMetrics).then((metrics) => {
+    getDashboardMetrics(year, school, controller.signal).then(validateMetrics).then((metrics) => {
       if (!controller.signal.aborted) setResult({ key, data: metrics })
     }).catch((cause: unknown) => {
       if (!controller.signal.aborted) setResult({ key, error: cause instanceof Error ? cause.message : 'No se pudo cargar el panel.' })
@@ -106,6 +108,6 @@ export function ServerDashboardPage() {
     <Card className="flex flex-wrap gap-4 p-5"><Link to="/expedientes" className="text-sm font-semibold text-brand underline">Consultar expedientes</Link><Link to="/docentes" className="text-sm font-semibold text-brand underline">Participación docente</Link><Link to="/reportes" className="text-sm font-semibold text-brand underline">Reportes</Link></Card>
   </div>
 }
-function DossierLink({ row }: { row: BackendExpedientSummary }) {
+function DossierLink({ row }: { row: ExpedientSummary }) {
   return <Link to={`/expedientes/${encodeURIComponent(row.number)}`} className="break-words text-sm font-semibold text-brand underline">{row.number}</Link>
 }

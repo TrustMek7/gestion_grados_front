@@ -12,8 +12,8 @@ export interface ExpedientRequest {
   graduateId: number
   modalityId: number | null
   statusId: number | null
-  createdById: number | null
-  updatedById: number | null
+  createdById?: number | null
+  updatedById?: number | null
 }
 
 export interface ExpedientResponse {
@@ -150,6 +150,22 @@ export interface ExpedientDetail {
   jury: ExpedientJuryMember[]
   draws: ExpedientDraw[]
   defense: ExpedientDefense | null
+}
+
+export interface CompleteExpedientRequest {
+  number: string
+  startDate: string
+  modalityId: number
+  statusId: number
+  graduate: {
+    documentNumber?: string | null
+    firstNames?: string | null
+    lastNames?: string | null
+    fullName?: string | null
+    schoolId: number
+    academicProgram?: string | null
+  }
+  research: { title: string; workType?: string | null }
 }
 
 // Respuesta común de error de la API

@@ -4,6 +4,7 @@ import type {
   GraduateRequest,
   GraduateResponse,
   ResearchWorkRequest,
+  CompleteExpedientRequest,
 } from './api-types'
 
 export interface ExpedientFormValues {
@@ -57,8 +58,6 @@ export function mapFormToExpedientRequest(
     graduateId,
     modalityId: nullableId(form.modalityId),
     statusId: nullableId(form.statusId),
-    createdById: null,
-    updatedById: null,
   }
 }
 
@@ -84,8 +83,32 @@ export function mapFormToExpedientUpdateRequest(
     graduateId: loadedExpedient.graduateId,
     modalityId: nullableId(form.modalityId),
     statusId: nullableId(form.statusId),
-    createdById: loadedExpedient.createdById,
-    updatedById: loadedExpedient.updatedById,
+  }
+}
+
+export function mapFormToCompleteExpedientRequest(
+  form: ExpedientFormValues & GraduateFormValues & { researchTitle: string },
+  workType: string | null,
+): CompleteExpedientRequest {
+  const schoolId = nullableId(form.schoolId)
+  const modalityId = nullableId(form.modalityId)
+  const statusId = nullableId(form.statusId)
+  if (schoolId === null || modalityId === null || statusId === null) {
+    throw new TypeError('Selecciona una escuela, modalidad y estado válidos.')
+  }
+  return {
+    number: form.number.trim(),
+    startDate: form.startDate,
+    modalityId,
+    statusId,
+    graduate: {
+      documentNumber: nullableText(form.documentNumber),
+      firstNames: form.firstNames.trim(),
+      lastNames: form.lastNames.trim(),
+      schoolId,
+      academicProgram: nullableText(form.academicProgram),
+    },
+    research: { title: form.researchTitle.trim(), workType: workType?.trim().slice(0, 50) || null },
   }
 }
 

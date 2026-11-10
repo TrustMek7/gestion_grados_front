@@ -274,8 +274,8 @@ abrir y recargar rutas directamente. No se ha realizado ningún despliegue.
 
 `.env.example` documenta la URL del backend que consume el cliente HTTP.
 Copiarlo a `.env.local` y ajustar los valores del ambiente.
-`VITE_API_BASE_URL` tiene precedencia sobre `VITE_API_URL`; deben apuntar a la
-misma API mientras ambos nombres se mantengan por compatibilidad.
+`VITE_API_BASE_URL` debe apuntar a la URL base de la API, incluida la ruta
+`/api/v1`.
 `VITE_AUTH_MODE=real` fuerza el acceso real también en desarrollo; los builds
 de QA/producción siempre requieren validación de usuario mediante `/auth/me`.
 Todas las variables `VITE_*` son públicas en el navegador: no colocar

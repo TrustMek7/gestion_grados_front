@@ -14,7 +14,6 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { formatDate, statusTone } from '../dashboard/dashboard-model'
 import { useDossiers } from './dossier-context'
 import { statusDescriptions, statusLifecycle, statuses } from './dossier-model'
-import type { DossierStatus } from '../dashboard/types'
 import { BackendDossierDetail } from './backend/BackendDossierDetail'
 
 function Datum({ label, children }: { label: string; children: ReactNode }) {
@@ -34,14 +33,14 @@ export function DossierDetailPage() {
   const [statusFeedback, setStatusFeedback] = useState<{
     error?: string
     success?: string
-    targetStatus?: DossierStatus
+    targetStatus?: string
     backendSynced?: boolean
     backendNote?: string
   }>({})
   const [submittingStatus, setSubmittingStatus] = useState(false)
 
   const record = records.find((item) => item.id === id)
-  const [targetStatus, setTargetStatus] = useState<DossierStatus>(() => record?.status ?? 'Registrado')
+  const [targetStatus, setTargetStatus] = useState(() => record?.status ?? 'Registrado')
   const [targetObservations, setTargetObservations] = useState(() => record?.observations ?? '')
 
   useEffect(() => {
@@ -228,7 +227,7 @@ export function DossierDetailPage() {
                 <select
                   id="quick-status-select"
                   value={targetStatus}
-                  onChange={(e) => setTargetStatus(e.target.value as DossierStatus)}
+                  onChange={(e) => setTargetStatus(e.target.value)}
                   className="w-full rounded-lg border border-outline bg-white px-3 py-2 text-sm"
                 >
                   {statuses.map((st) => <option key={st} value={st}>{st}</option>)}

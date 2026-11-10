@@ -6,8 +6,8 @@ export type AuthUser = {
 }
 
 export type AuthState =
-  | { status: 'anonymous' | 'authenticating' | 'denied' | 'error' | 'expired' }
-  | { status: 'authenticated'; expiresAt: number; user?: AuthUser; mode?: 'real' | 'demo' }
+  | { status: 'anonymous' | 'authenticating' | 'denied' | 'notFound' | 'networkError' | 'error' | 'expired' }
+  | { status: 'authenticated'; expiresAt: number; user?: AuthUser; mode: 'real' | 'demo'; isDemo: boolean }
 
 export const mockUser = { name: 'Administrativo de demostración', email: 'administrativo@demo.invalid' }
 export const sessionKey = 'unsa.mock-session'
@@ -23,7 +23,8 @@ export function readMockSession(): AuthState {
       return { status: 'expired' }
     }
     const user = 'user' in value && typeof value.user === 'object' && value.user !== null ? value.user as AuthUser : undefined
-    return { status: 'authenticated', expiresAt: value.expiresAt, user, mode: 'demo' }
+    const mode = 'mode' in value && value.mode === 'real' ? 'real' : 'demo'
+    return { status: 'authenticated', expiresAt: value.expiresAt, user, mode, isDemo: mode === 'demo' }
   } catch { return { status: 'anonymous' } }
 }
 

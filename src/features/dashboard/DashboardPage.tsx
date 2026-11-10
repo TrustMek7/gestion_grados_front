@@ -24,7 +24,7 @@ const shortcuts = [
 
 export function DashboardPage() {
   const { state } = useAuth()
-  return state.status === 'authenticated' && state.mode === 'real' ? <ServerDashboardPage /> : <DemoDashboardPage />
+  return state.status === 'authenticated' && !state.isDemo ? <ServerDashboardPage /> : <DemoDashboardPage />
 }
 
 function DemoDashboardPage() {

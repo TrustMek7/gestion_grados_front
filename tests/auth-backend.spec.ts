@@ -32,6 +32,7 @@ test('Google entrega credencial, pero la sesión solo se crea tras /auth/me auto
 for (const scenario of [
   { name: 'token inválido o vencido', status: 401, body: {}, title: 'Tu sesión ha vencido' },
   { name: 'cuenta no registrada', status: 403, body: {}, title: 'Acceso no autorizado' },
+  { name: 'usuario no encontrado', status: 404, body: {}, title: 'Usuario no registrado' },
   { name: 'cuenta inactiva', status: 200, body: { ...adminProfile, active: false }, title: 'Acceso no autorizado' },
   { name: 'rol distinto a ADMIN_GT', status: 200, body: { ...adminProfile, role: 'DOCENTE' }, title: 'Acceso no autorizado' },
   { name: 'correo ajeno a la institución', status: 200, body: { ...adminProfile, email: 'externo@example.com' }, title: 'Acceso no autorizado' },
@@ -48,6 +49,16 @@ for (const scenario of [
     expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).toBeNull()
   })
 }
+
+test('el error de red al validar /auth/me tiene un mensaje distinto', async ({ page }) => {
+  await prepareRealSession(page)
+  await page.route('**/api/v1/auth/me', (route) => route.abort('failed'))
+  await page.goto('/inicio')
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('alert')).toContainText('Sin conexión con el servidor')
+  await expect(page.getByRole('alert')).toContainText('No se pudo verificar tu cuenta')
+  expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).toBeNull()
+})
 
 test('no muestra contenido protegido mientras espera la autorización', async ({ page }) => {
   await prepareRealSession(page)
