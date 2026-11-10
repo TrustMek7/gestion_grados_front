@@ -7,7 +7,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { SelectField } from '../../shared/ui/SelectField'
 import { formatDate, statusTone } from '../dashboard/dashboard-model'
 import { useDossiers } from './dossier-context'
-import { modalities, schools, statuses } from './dossier-model'
+import { modalities as fallbackModalities, schools as fallbackSchools, statuses as fallbackStatuses } from './dossier-model'
 import { defaultSort, dossierYears, filterDossiers, pageSizes, paginate, sortKeys } from './dossier-list'
 import type { DossierFilters, DossierSort, SortKey } from './dossier-list'
 
@@ -25,8 +25,17 @@ const columns: { label: string; sort?: SortKey }[] = [
 ]
 
 export function DossiersPage() {
-  const { records, storageWarning, syncStatus, syncSkipped, retrySync } = useDossiers()
+  const {
+    records, storageWarning, syncStatus, syncError, syncSkipped, syncSkippedNumbers, retrySync,
+    catalogs, catalogsLoading, catalogsError, retryCatalogs,
+  } = useDossiers()
   const [params, setParams] = useSearchParams()
+  const schoolNames = (catalogs.schools.length ? catalogs.schools : fallbackSchools.map((name, index) => ({ id: index, name, active: true })))
+    .filter((item) => item.active).map((item) => item.name)
+  const modalityNames = (catalogs.modalities.length ? catalogs.modalities : fallbackModalities.map((name, index) => ({ id: index, name, active: true })))
+    .filter((item) => item.active).map((item) => item.name)
+  const statusNames = (catalogs.statuses.length ? catalogs.statuses : fallbackStatuses.map((name, index) => ({ id: index, name, active: true })))
+    .filter((item) => item.active).map((item) => item.name)
   const filters: DossierFilters = {
     query: params.get('q') ?? '', school: params.get('escuela') ?? '', year: params.get('anio') ?? '',
     modality: params.get('modalidad') ?? '', status: params.get('estado') ?? '',
@@ -61,19 +70,21 @@ export function DossiersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Expedientes" description={`Consulta y mantenimiento de expedientes de grados y títulos. ${syncStatus === 'synced' ? 'Datos del servidor.' : 'Datos de demostración.'}`} action={<Link to="/expedientes/nuevo" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Plus size={18} aria-hidden="true" />Nuevo expediente</Link>} />
+      <PageHeader title="Expedientes" description={`Consulta y mantenimiento de expedientes de grados y títulos. ${syncStatus === 'synced' ? 'Datos del servidor.' : syncStatus === 'offline' ? 'Sin datos del servidor.' : 'Datos de demostración.'}`} action={<Link to="/expedientes/nuevo" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"><Plus size={18} aria-hidden="true" />Nuevo expediente</Link>} />
       {storageWarning && <p role="alert" className="rounded-lg bg-warning-soft p-4 text-sm text-warning">El almacenamiento de la pestaña no está disponible. Los cambios se perderán al recargar.</p>}
-      {syncStatus === 'loading' && <p role="status" className="flex items-center gap-2 rounded-lg bg-info-soft p-4 text-sm text-info"><Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />Consultando expedientes al servidor. Mientras tanto se muestran datos de demostración.</p>}
-      {syncStatus === 'offline' && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft p-4 text-sm text-warning"><p>No se pudo conectar con el servidor. Se muestran datos de demostración.</p><Button variant="secondary" onClick={retrySync}>Reintentar</Button></div>}
-      {syncStatus === 'synced' && syncSkipped > 0 && <p role="status" className="rounded-lg bg-warning-soft p-4 text-sm text-warning">{syncSkipped} {syncSkipped === 1 ? 'expediente del servidor no se muestra' : 'expedientes del servidor no se muestran'} porque no tienen escuela, modalidad o estado reconocidos.</p>}
+      {syncStatus === 'loading' && <p role="status" className="flex items-center gap-2 rounded-lg bg-info-soft p-4 text-sm text-info"><Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />Consultando expedientes al servidor…</p>}
+      {syncStatus === 'offline' && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft p-4 text-sm text-warning"><p>{syncError || 'No se pudieron cargar los expedientes del servidor.'}</p><Button variant="secondary" onClick={retrySync}>Reintentar</Button></div>}
+      {syncStatus === 'synced' && syncSkipped > 0 && <p role="status" className="rounded-lg bg-warning-soft p-4 text-sm text-warning">{syncSkipped} {syncSkipped === 1 ? 'expediente del servidor no se pudo cargar' : 'expedientes del servidor no se pudieron cargar'}: {syncSkippedNumbers.join(', ')}.</p>}
+      {catalogsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft p-4 text-sm text-warning"><p>{catalogsError} Se usan los catálogos locales mientras tanto.</p><Button variant="secondary" onClick={retryCatalogs}>Reintentar catálogos</Button></div>}
+      {catalogsLoading && <p role="status" className="text-xs text-muted">Cargando catálogos del servidor…</p>}
       <Card className="p-5 sm:p-6">
         <label htmlFor="dossier-search" className="mb-2 block text-xs font-medium text-muted">Buscar expediente</label>
         <div className="relative"><Search size={18} aria-hidden="true" className="absolute top-3.5 left-3 text-muted" /><input id="dossier-search" type="search" value={filters.query} onChange={(event) => filter('query', event.target.value)} placeholder="Número, graduando, código o título del trabajo…" className="min-h-11 w-full rounded-lg border border-outline bg-canvas py-2 pr-3 pl-10 text-sm" /></div>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <SelectField label="Escuela profesional" value={filters.school} onChange={(event) => filter('school', event.target.value)}><option value="">Todas las escuelas</option>{schools.map((value) => <option key={value}>{value}</option>)}</SelectField>
+          <SelectField label="Escuela profesional" value={filters.school} onChange={(event) => filter('school', event.target.value)}><option value="">Todas las escuelas</option>{schoolNames.map((value) => <option key={value}>{value}</option>)}</SelectField>
           <SelectField label="Año de ingreso" value={filters.year} onChange={(event) => filter('year', event.target.value)}><option value="">Todos los años</option>{years.map((value) => <option key={value}>{value}</option>)}</SelectField>
-          <SelectField label="Modalidad" value={filters.modality} onChange={(event) => filter('modality', event.target.value)}><option value="">Todas las modalidades</option>{modalities.map((value) => <option key={value}>{value}</option>)}</SelectField>
-          <SelectField label="Estado" value={filters.status} onChange={(event) => filter('status', event.target.value)}><option value="">Todos los estados</option>{statuses.map((value) => <option key={value}>{value}</option>)}</SelectField>
+          <SelectField label="Modalidad" value={filters.modality} onChange={(event) => filter('modality', event.target.value)}><option value="">Todas las modalidades</option>{modalityNames.map((value) => <option key={value}>{value}</option>)}</SelectField>
+          <SelectField label="Estado" value={filters.status} onChange={(event) => filter('status', event.target.value)}><option value="">Todos los estados</option>{statusNames.map((value) => <option key={value}>{value}</option>)}</SelectField>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 pt-3 border-t border-outline">
           <span className="text-xs font-medium text-muted mr-1">Filtrar por estado:</span>
@@ -84,7 +95,7 @@ export function DossiersPage() {
           >
             Todos ({records.length})
           </button>
-          {statuses.map((st) => {
+          {statusNames.map((st) => {
             const count = records.filter((r) => r.status === st).length
             const active = filters.status === st
             return (
@@ -119,7 +130,7 @@ export function DossiersPage() {
             <td className="whitespace-nowrap px-5 py-4 text-xs text-muted">{formatDate(record.updatedAt)}<span className="mt-1 block max-w-40 truncate" title={record.updatedBy}>{record.updatedBy}</span></td>
             <td className="px-5 py-4"><Link to={`/expedientes/${encodeURIComponent(record.id)}`} state={{ listSearch }} aria-label={`Ver expediente ${record.id}`} className="inline-flex size-11 items-center justify-center rounded-lg text-brand hover:bg-brand-soft"><Eye size={18} aria-hidden="true" /></Link></td>
           </tr>)}
-        </tbody></table></div> : <div className="border-y border-outline bg-canvas px-6 py-12 text-center"><h3 className="font-semibold">No se encontraron expedientes</h3><p className="mt-2 text-sm text-muted">Cambia la búsqueda o limpia los filtros.</p></div>}
+        </tbody></table></div> : <div className="border-y border-outline bg-canvas px-6 py-12 text-center"><h3 className="font-semibold">{syncStatus === 'synced' && !records.length ? 'No hay expedientes registrados en el servidor' : 'No se encontraron expedientes'}</h3><p className="mt-2 text-sm text-muted">{syncStatus === 'synced' && !records.length ? 'El servidor no devolvió expedientes para esta consulta.' : 'Cambia la búsqueda o limpia los filtros.'}</p></div>}
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <p role="status" className="text-xs text-muted">{results.length ? `${view.from}–${view.to} de ${results.length} registros` : '0 registros'}</p>
           <div className="flex flex-wrap items-center gap-4">

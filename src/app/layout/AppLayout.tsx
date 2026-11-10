@@ -11,6 +11,7 @@ import { mockUser } from '../../features/auth/mock-session'
 
 export function AppLayout() {
   const { state, signOut } = useAuth()
+  const isDemo = state.status !== 'authenticated' || state.isDemo
   const { pathname } = useLocation()
   const drawer = useRef<HTMLDialogElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -79,8 +80,8 @@ export function AppLayout() {
               <p className="text-xs font-medium">{state.status === 'authenticated' && state.user ? state.user.name : mockUser.name}</p>
               <p className="mt-1 text-[11px] text-muted">{state.status === 'authenticated' && state.user ? state.user.email : 'Sesión simulada'}</p>
             </div>
-            <Badge tone={state.status === 'authenticated' && state.user ? 'success' : 'neutral'}>
-              {state.status === 'authenticated' && state.user ? 'UNSA' : 'Demo'}
+            <Badge tone={isDemo ? 'neutral' : 'success'}>
+              {isDemo ? 'Demo' : 'UNSA'}
             </Badge>
             <Button variant="ghost" className="px-2" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={signOut}><LogOut size={19} aria-hidden="true" /></Button>
           </div>

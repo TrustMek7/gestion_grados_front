@@ -18,7 +18,7 @@ function compare(a: Dossier, b: Dossier, key: SortKey) {
   switch (key) {
     case 'id': return a.id.localeCompare(b.id, 'es', { numeric: true })
     case 'graduate': return a.graduate.localeCompare(b.graduate, 'es')
-    case 'status': return statuses.indexOf(a.status) - statuses.indexOf(b.status)
+    case 'status': return statuses.findIndex((status) => status === a.status) - statuses.findIndex((status) => status === b.status)
     case 'defense': return (a.defenseAt ?? '').localeCompare(b.defenseAt ?? '')
     default: return a.updatedAtTime.localeCompare(b.updatedAtTime)
   }

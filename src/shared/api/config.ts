@@ -1,4 +1,4 @@
-const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL
 
 if (!rawBaseUrl && !import.meta.env.DEV) {
   throw new Error('VITE_API_BASE_URL no está definido. Revisa tu archivo .env.')
@@ -9,6 +9,8 @@ export const apiBaseUrl: string = (rawBaseUrl || 'http://localhost:8080/api/v1')
 // Helper para construir URLs completas sin dobles barras
 export const api = {
   base: () => apiBaseUrl,
+  authMe: () => `${api.base()}/auth/me`,
+  dashboard: () => `${api.base()}/dashboard`,
   expedients: () => `${api.base()}/expedients`,
   expedient: (id: number | string) => `${api.base()}/expedients/${id}`,
   expedientDetail: (id: number | string) => `${api.expedient(id)}/detail`,
@@ -24,4 +26,7 @@ export const api = {
   modalities: () => `${api.catalogs()}/degree-modalities`,
   statuses: () => `${api.catalogs()}/expedient-statuses`,
   teachers: () => `${api.catalogs()}/teachers`,
+  teachersList: () => `${api.base()}/teachers`,
+  teacher: (id: number | string) => `${api.base()}/teachers/${id}`,
+  teacherHistory: (id: number | string) => `${api.base()}/teachers/${id}/history`,
 }

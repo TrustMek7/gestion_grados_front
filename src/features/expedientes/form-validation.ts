@@ -62,6 +62,10 @@ export function validateExpedientForm(values: ExpedientValidationValues): FormFi
     if (academicProgram.length > 200) errors.academicProgram = 'El programa no puede superar los 200 caracteres.'
   }
 
+  if (values.graduateMode === 'new' && !values.researchTitle.trim()) {
+    errors.researchTitle = 'Ingresa el título del trabajo de investigación.'
+  }
+
   if (values.existingResearchTitle?.trim() && !values.researchTitle.trim()) {
     errors.researchTitle = 'No se puede dejar vacío un título de investigación existente.'
   }
@@ -76,11 +80,17 @@ const serverFieldMessages: Record<string, { field: ExpedientFormField; message: 
   modalityId: { field: 'modalityId', message: 'Selecciona una modalidad válida.' },
   statusId: { field: 'statusId', message: 'Selecciona un estado válido.' },
   firstNames: { field: 'firstNames', message: 'Revisa los nombres del egresado.' },
+  'graduate.firstNames': { field: 'firstNames', message: 'Revisa los nombres del egresado.' },
   lastNames: { field: 'lastNames', message: 'Revisa los apellidos del egresado.' },
+  'graduate.lastNames': { field: 'lastNames', message: 'Revisa los apellidos del egresado.' },
   documentNumber: { field: 'documentNumber', message: 'Revisa el número de documento.' },
+  'graduate.documentNumber': { field: 'documentNumber', message: 'Revisa el número de documento.' },
   schoolId: { field: 'schoolId', message: 'Selecciona una escuela válida.' },
+  'graduate.schoolId': { field: 'schoolId', message: 'Selecciona una escuela válida.' },
   academicProgram: { field: 'academicProgram', message: 'Revisa el programa académico.' },
+  'graduate.academicProgram': { field: 'academicProgram', message: 'Revisa el programa académico.' },
   title: { field: 'researchTitle', message: 'Revisa el título del trabajo de investigación.' },
+  'research.title': { field: 'researchTitle', message: 'Revisa el título del trabajo de investigación.' },
 }
 
 export function mapApiErrorToFormErrors(error: ApiError): ApiFormErrors {

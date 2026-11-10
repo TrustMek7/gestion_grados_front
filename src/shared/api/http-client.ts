@@ -1,4 +1,5 @@
-import { notifyAuthorizationFailure } from '../../services/auth-events'
+import { notifyAuthorizationFailure } from './auth-events'
+import { getStoredToken } from './session'
 
 export class ApiError extends Error {
   declare status: number
@@ -42,6 +43,12 @@ type ApiErrorPayload = {
   timestamp?: unknown
 }
 
+export interface RequestOptions {
+  signal?: AbortSignal
+  skipAuthFailure?: boolean
+  expectStatus?: number[]
+}
+
 function isStringRecord(value: unknown): value is Record<string, string> {
   return typeof value === 'object' && value !== null
     && Object.values(value).every((item) => typeof item === 'string')
@@ -75,19 +82,21 @@ async function request<T>(
   method: string,
   url: string,
   body?: unknown,
-  signal?: AbortSignal,
-  expectedSuccessStatus?: number
+  options: RequestOptions = {}
 ): Promise<T> {
-  const token = getAuthToken()
-  const multipart = body instanceof FormData
+  const token = getStoredToken()
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json'
+
   const init: RequestInit = {
     method,
-    headers: {
-      ...(body === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }),
-    signal,
+    headers,
+    signal: options.signal,
+    ...(body === undefined ? {} : { body: isFormData ? body : JSON.stringify(body) }),
   }
 
   let response: Response
@@ -98,10 +107,11 @@ async function request<T>(
     throw error
   }
 
-  notifyAuthorizationFailure(response.status, token ?? null)
+  if (!options.skipAuthFailure) notifyAuthorizationFailure(response.status, token)
   const apiError = await parseJsonOrError(response)
   if (apiError) throw apiError
-  if (expectedSuccessStatus !== undefined && response.status !== expectedSuccessStatus) {
+
+  if (options.expectStatus && !options.expectStatus.includes(response.status)) {
     throw new ApiError({
       status: response.status,
       error: 'UnexpectedResponse',
@@ -126,44 +136,51 @@ async function request<T>(
   }
 }
 
-export function get<T>(url: string, signal?: AbortSignal): Promise<T> {
-  return request<T>('GET', url, undefined, signal)
+export function get<T>(url: string, signal?: AbortSignal, options: Omit<RequestOptions, 'signal'> = {}): Promise<T> {
+  return request<T>('GET', url, undefined, { signal, ...options })
 }
 
 export function post<TResponse, TBody = unknown>(
   url: string,
   body: TBody,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: Omit<RequestOptions, 'signal'> = {}
 ): Promise<TResponse> {
-  return request<TResponse>('POST', url, body, signal)
+  return request<TResponse>('POST', url, body, { signal, ...options })
+}
+
+export function postForm<TResponse>(
+  url: string,
+  body: FormData,
+  signal?: AbortSignal,
+  options: Omit<RequestOptions, 'signal'> = {}
+): Promise<TResponse> {
+  return request<TResponse>('POST', url, body, { signal, ...options })
 }
 
 export function put<TResponse, TBody = unknown>(
   url: string,
   body: TBody,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: Omit<RequestOptions, 'signal'> = {}
 ): Promise<TResponse> {
-  return request<TResponse>('PUT', url, body, signal)
+  return request<TResponse>('PUT', url, body, { signal, ...options })
 }
 
-export function postForm<T>(url: string, body: FormData, signal?: AbortSignal): Promise<T> {
-  return request<T>('POST', url, body, signal)
+export function patch<TResponse, TBody = unknown>(
+  url: string,
+  body: TBody,
+  signal?: AbortSignal,
+  options: Omit<RequestOptions, 'signal'> = {}
+): Promise<TResponse> {
+  return request<TResponse>('PATCH', url, body, { signal, ...options })
 }
 
-export function patch<TResponse, TBody = unknown>(url: string, body: TBody): Promise<TResponse> {
-  return request<TResponse>('PATCH', url, body)
-}
-
-export async function del(url: string, signal?: AbortSignal): Promise<void> {
-  await request<void>('DELETE', url, undefined, signal, 204)
+export async function del(url: string, signal?: AbortSignal, options: Omit<RequestOptions, 'signal'> = {}): Promise<void> {
+  await request<void>('DELETE', url, undefined, { expectStatus: [204], signal, ...options })
 }
 
 // Obtiene el token de autorización (JWT de Google o sesión activa).
 export function getAuthToken(): string | undefined {
-  try {
-    return sessionStorage.getItem('unsa.auth-token') || undefined
-  } catch {
-    return undefined
-  }
+  return getStoredToken() ?? undefined
 }
-

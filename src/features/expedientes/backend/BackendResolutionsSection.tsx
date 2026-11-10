@@ -7,6 +7,7 @@ import type { ResolutionResponse } from '../../resoluciones/api/resolution-types
 import { getExpedientDetail } from '../api/expedients-service'
 import { ResolutionForm } from '../../resoluciones/ResolutionForm'
 import { ResolutionDeleteDialog } from '../../resoluciones/ResolutionDeleteDialog'
+import { reloadResolution } from '../../resoluciones/api/resolution-document-service'
 
 interface BackendResolutionsSectionProps {
   backendId: number
@@ -32,6 +33,20 @@ export function BackendResolutionsSection({ backendId, detail, canManage, onSave
   const [deleting, setDeleting] = useState<ResolutionResponse>()
   const [trigger, setTrigger] = useState<HTMLElement | null>(null)
   const [notice, setNotice] = useState('')
+  const [documentError, setDocumentError] = useState('')
+
+  async function openDocument(id: number) {
+    setDocumentError('')
+    try {
+      const current = await reloadResolution(id)
+      if (!current.fileUrl) { setDocumentError('Esta resolución no tiene un documento disponible.'); return }
+      const url = new URL(current.fileUrl)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') { setDocumentError('El enlace tiene un esquema no permitido y no se abrirá.'); return }
+      window.open(url.toString(), '_blank', 'noopener,noreferrer')
+    } catch {
+      setDocumentError('No se pudo releer la resolución para abrir el documento.')
+    }
+  }
 
   function startCreate() {
     setEditing(undefined)
@@ -77,6 +92,7 @@ export function BackendResolutionsSection({ backendId, detail, canManage, onSave
         </div>
         {!canManage && <p className="mt-3 text-xs text-muted">Solo lectura: se requiere el rol ADMIN_GT para editar.</p>}
         {notice && <p role="status" className="mt-4 rounded-lg bg-success-soft p-3 text-sm text-success">{notice}</p>}
+        {documentError && <p role="alert" className="mt-4 text-sm text-danger">{documentError}</p>}
         {detail.resolutions.length ? (
           <ul className="mt-5 divide-y divide-outline">
             {detail.resolutions.map((resolution) => {
@@ -91,6 +107,7 @@ export function BackendResolutionsSection({ backendId, detail, canManage, onSave
                     <p className="mt-1 max-w-xl truncate text-xs text-muted" title={resolution.fileUrl ?? undefined}>
                       {resolution.fileUrl ?? 'Sin URL de documento'}
                     </p>
+                    {resolution.fileUrl && <Button variant="ghost" className="mt-1" onClick={() => void openDocument(resolution.id)}>Ver documento</Button>}
                   </div>
                   {canManage && (
                     <div className="flex gap-1">

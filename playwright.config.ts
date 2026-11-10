@@ -18,9 +18,35 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
-    url: baseURL,
-    reuseExistingServer: false,
-  },
+  projects: [
+    {
+      name: 'default',
+      testIgnore: ['**/s9-10-resolution-document-on.spec.ts'],
+    },
+    {
+      name: 'pdf-on',
+      testMatch: ['**/s9-10-resolution-document-on.spec.ts'],
+      use: {
+        baseURL: `http://127.0.0.1:4174`,
+        channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
+        trace: 'retain-on-failure',
+        screenshot: 'only-on-failure',
+      },
+    },
+  ],
+  webServer: [
+    {
+      command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
+      url: baseURL,
+      reuseExistingServer: false,
+    },
+    {
+      command: `npm run dev -- --host 127.0.0.1 --port 4174 --strictPort`,
+      url: 'http://127.0.0.1:4174',
+      reuseExistingServer: false,
+      env: {
+        VITE_FEATURE_RESOLUTION_PDF: 'true',
+      },
+    },
+  ],
 })

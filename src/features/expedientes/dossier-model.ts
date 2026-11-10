@@ -17,7 +17,7 @@ export const schoolPrograms: Record<string, string[]> = {
   'Ingeniería de Sistemas': ['Ingeniería de Software', 'Seguridad de la Información', 'Gestión de TI', 'Ciencia de Datos'],
 }
 
-export const statusDescriptions: Record<(typeof statuses)[number], string> = {
+export const statusDescriptions: Record<string, string> = {
   'Registrado': 'Expediente nuevo registrado en el sistema; pendiente de revisión inicial y asignaciones.',
   'En trámite': 'En proceso regular de gestión académica (dictámenes, designación de jurados o sorteos).',
   'Observado': 'El trámite cuenta con observaciones administrativas o académicas pendientes de subsanar.',
@@ -132,9 +132,9 @@ export function validateDossier(input: DossierInput, records: Dossier[], previou
   if (input.observations && input.observations.length > 500) errors.observations = 'Las observaciones no pueden superar los 500 caracteres.'
   if (!validDate(input.openedAt) || input.openedAt > today()) errors.openedAt = 'Ingresa una fecha válida que no sea posterior a hoy.'
   if (!input.research.trim() || input.research.length > 300) errors.research = 'Ingresa el título del trabajo (máximo 300 caracteres).'
-  if (!degrees.includes(input.degree)) errors.degree = 'Selecciona un grado.'
-  if (!modalities.includes(input.modality)) errors.modality = 'Selecciona una modalidad.'
-  if (!statuses.includes(input.status)) errors.status = 'Selecciona un estado.'
+  if (!degrees.some((degree) => degree === input.degree)) errors.degree = 'Selecciona un grado.'
+  if (!modalities.some((modality) => modality === input.modality)) errors.modality = 'Selecciona una modalidad.'
+  if (!statuses.some((status) => status === input.status)) errors.status = 'Selecciona un estado.'
   const previous = records.find((record) => record.id === previousId)
   if (previous && validDate(input.openedAt) && validateAcademic(academicData(previous), input.openedAt, today()).length > 0) errors.openedAt = 'La fecha de inicio no puede ser posterior a los sorteos o la sustentación registrados.'
   return errors
