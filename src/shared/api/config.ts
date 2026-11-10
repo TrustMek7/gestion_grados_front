@@ -26,4 +26,7 @@ export const api = {
   modalities: () => `${api.catalogs()}/degree-modalities`,
   statuses: () => `${api.catalogs()}/expedient-statuses`,
   teachers: () => `${api.catalogs()}/teachers`,
+  teachersList: () => `${api.base()}/teachers`,
+  teacher: (id: number | string) => `${api.base()}/teachers/${id}`,
+  teacherHistory: (id: number | string) => `${api.base()}/teachers/${id}/history`,
 }
