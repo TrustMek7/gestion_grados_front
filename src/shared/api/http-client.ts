@@ -47,6 +47,7 @@ export interface RequestOptions {
   signal?: AbortSignal
   skipAuthFailure?: boolean
   expectStatus?: number[]
+  headers?: Record<string, string>
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
@@ -84,10 +85,20 @@ async function request<T>(
   body?: unknown,
   options: RequestOptions = {}
 ): Promise<T> {
+  return (await requestWithHeaders<T>(method, url, body, options)).data
+}
+
+async function requestWithHeaders<T>(
+  method: string,
+  url: string,
+  body?: unknown,
+  options: RequestOptions = {}
+): Promise<{ data: T; headers: Headers }> {
   const token = getStoredToken()
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    ...options.headers,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   }
   if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json'
@@ -119,12 +130,12 @@ async function request<T>(
     })
   }
 
-  if (response.status === 204) return undefined as T
+  if (response.status === 204) return { data: undefined as T, headers: response.headers }
 
   const text = await response.text()
-  if (!text.trim()) return undefined as T
+  if (!text.trim()) return { data: undefined as T, headers: response.headers }
   try {
-    return JSON.parse(text) as T
+    return { data: JSON.parse(text) as T, headers: response.headers }
   } catch {
     throw new ApiError({
       status: response.status,
@@ -154,6 +165,11 @@ export async function getBlob(url: string, accept: string, signal?: AbortSignal)
   const apiError = await parseJsonOrError(response)
   if (apiError) throw apiError
   return response.blob()
+}
+
+/** GET que también devuelve las cabeceras de respuesta (p. ej. ETag). */
+export function getWithHeaders<T>(url: string, signal?: AbortSignal): Promise<{ data: T; headers: Headers }> {
+  return requestWithHeaders<T>('GET', url, undefined, { signal })
 }
 
 export function get<T>(url: string, signal?: AbortSignal, options: Omit<RequestOptions, 'signal'> = {}): Promise<T> {
