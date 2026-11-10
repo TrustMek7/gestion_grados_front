@@ -1,11 +1,11 @@
 import type { ReportData } from './report-model'
 
-export async function downloadReport(report: ReportData, metadata: [string, string][], filename: string) {
+export async function downloadReport(report: ReportData, metadata: [string, string][], filename: string, source = 'Demostración mock') {
   const { default: ExcelJS } = await import('exceljs')
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'UNSA · Universidad Nacional de San Agustín'
   const context = workbook.addWorksheet('Filtros y criterios')
-  context.addRows([['Institución', 'UNSA · Universidad Nacional de San Agustín'], ['Datos', 'Demostración mock'], ['Reporte', report.table.title], ...metadata, ['Criterio', report.note]])
+  context.addRows([['Institución', 'UNSA · Universidad Nacional de San Agustín'], ['Datos', source], ['Reporte', report.table.title], ...metadata, ['Criterio', report.note]])
   context.columns = [{ width: 28 }, { width: 100 }]
   context.getColumn(2).alignment = { wrapText: true, vertical: 'top' }
   const summary = workbook.addWorksheet('Resumen')
