@@ -11,6 +11,10 @@ export const reportTypes = {
   trabajos: 'Trabajos sustentados',
 } as const
 export type ReportType = keyof typeof reportTypes
+export function yearLabel(type: ReportType) {
+  return type === 'estadisticas' ? 'Año de ingreso' : type === 'docentes' ? 'Año de resolución' : type === 'sorteos' ? 'Año del sorteo' : 'Año de sustentación'
+}
+
 export interface ReportFilters { year: string; school: string; modality: string; teacher: string }
 export const emptyReportFilters: ReportFilters = { year: '', school: '', modality: '', teacher: '' }
 export interface ReportTable { title: string; columns: string[]; rows: (string | number)[][] }

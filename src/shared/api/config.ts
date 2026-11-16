@@ -29,4 +29,5 @@ export const api = {
   teachersList: () => `${api.base()}/teachers`,
   teacher: (id: number | string) => `${api.base()}/teachers/${id}`,
   teacherHistory: (id: number | string) => `${api.base()}/teachers/${id}/history`,
+  reports: () => `${api.base()}/reports`,
 }

@@ -61,6 +61,7 @@ interface MockOptions {
   abortCompleteCreate?: boolean
   completeUpdateStatus?: number
   completeUpdateError?: Record<string, unknown>
+  resolutionPdfStatus?: number
 }
 
 interface RecordedCall {
@@ -88,7 +89,8 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
     const url = new URL(request.url())
     const method = request.method()
     const path = url.pathname
-    const body = method === 'GET' ? undefined : request.postDataJSON()
+    const multipart = (request.headers()['content-type'] ?? '').startsWith('multipart/')
+    const body = method === 'GET' || multipart ? undefined : request.postDataJSON()
     calls.push({ method, path, ...(body === undefined ? {} : { body }) })
 
     if (path === '/api/v1/catalogs/schools' || path === '/api/v1/catalogs/degree-modalities' || path === '/api/v1/catalogs/expedient-statuses') {
@@ -229,6 +231,18 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
       return
     }
 
+    if (path === '/api/v1/resolutions' && method === 'POST') {
+      await route.fulfill({ status: 201, json: { ...(body as object), id: 300 } })
+      return
+    }
+    if (path === '/api/v1/resolutions/300/document' && method === 'POST') {
+      const status = options.resolutionPdfStatus ?? 200
+      await route.fulfill(status === 200
+        ? { json: { id: 300, expedientId: 101, number: 'R-0457-2026', resolutionDate: '2026-08-20', resolutionType: 'Aprobación de plan', fileUrl: 'http://localhost:8080/api/v1/resolutions/300/document' } }
+        : { status, json: { status, error: 'Error', message: 'Archivo rechazado', validationErrors: {} } })
+      return
+    }
+
     await route.fulfill({ status: 404, json: { status: 404, error: 'Not Found', message: 'No encontrado', validationErrors: {} } })
   })
 
@@ -283,6 +297,53 @@ test('alta con egresado existente crea expediente y título con los payloads esp
     workType: 'Tesis',
     title: 'Estudio de prueba',
   })
+})
+
+test('alta registra la resolución con su número y sube su PDF', async ({ page }) => {
+  const api = await installApiMock(page)
+  await openNewExpedient(page)
+  await fillExpedientBasics(page, 'API-RES-001')
+  await page.getByLabel('Egresado *').selectOption('1')
+  await page.getByLabel('Número de resolución').fill('  R-0457-2026  ')
+  await page.getByLabel('Fecha de resolución (opcional)').fill('2026-08-20')
+  await page.getByLabel('Tipo de resolución (opcional)').fill('Aprobación de plan')
+  await page.getByLabel('PDF de la resolución (opcional)').setInputFiles({ name: 'resolucion.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 %%EOF') })
+  await page.getByRole('button', { name: 'Crear expediente' }).click()
+
+  await expect(page).toHaveURL(/\/expedientes\/101\/editar$/)
+  await expect(page.getByRole('status').filter({ hasText: 'API-RES-001' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(api.calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
+    '/api/v1/expedients',
+    '/api/v1/resolutions',
+    '/api/v1/resolutions/300/document',
+  ])
+  expect(api.calls.find((call) => call.path === '/api/v1/resolutions')?.body).toEqual({
+    expedientId: 101,
+    number: 'R-0457-2026',
+    resolutionDate: '2026-08-20',
+    resolutionType: 'Aprobación de plan',
+    fileUrl: null,
+  })
+})
+
+test('la resolución del alta exige número y PDF válido; un PDF rechazado no pierde el expediente', async ({ page }) => {
+  const api = await installApiMock(page, { resolutionPdfStatus: 500 })
+  await openNewExpedient(page)
+  await fillExpedientBasics(page, 'API-RES-002')
+  await page.getByLabel('Egresado *').selectOption('1')
+  const pdf = page.getByLabel('PDF de la resolución (opcional)')
+  await pdf.setInputFiles({ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
+  await page.getByRole('button', { name: 'Crear expediente' }).click()
+  await expect(page.getByText('Ingresa el número de resolución.')).toBeVisible()
+  await expect(page.getByText('Selecciona un archivo PDF.')).toBeVisible()
+  expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
+
+  await page.getByLabel('Número de resolución').fill('R-0458-2026')
+  await pdf.setInputFiles({ name: 'resolucion.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') })
+  await page.getByRole('button', { name: 'Crear expediente' }).click()
+  await expect(page).toHaveURL(/\/expedientes\/101\/editar$/)
+  await expect(page.getByRole('alert')).toContainText('se guardó, pero su PDF no se pudo subir')
 })
 
 test('alta con egresado nuevo usa POST /complete con el payload exacto', async ({ page }) => {

@@ -253,6 +253,15 @@ test('confirma activación y desactivación con PATCH y recupera el estado persi
   expect(s.toggles).toEqual([{ active: false }, { active: true }])
 })
 
+test('la cuenta de la sesión actual no se puede desactivar', async ({ page }) => {
+  const s = state()
+  await open(page, s, true)
+  await expect(page.getByText('Tu cuenta', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: `Desactivar acceso de ${me.fullName}` })).toBeDisabled()
+  await expect(page.getByRole('button', { name: `Desactivar acceso de ${other.fullName}` })).toBeEnabled()
+  expect(s.toggles).toHaveLength(0)
+})
+
 test('conflicto, red y respuesta inválida no anuncian altas ni pierden el formulario', async ({ page }) => {
   const s = state(); s.createMode = 'conflict'
   await open(page, s, true)

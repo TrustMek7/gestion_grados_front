@@ -1,5 +1,5 @@
 import { api } from '../../../shared/api/config'
-import { ApiError, get, patch, post, put } from '../../../shared/api/http-client'
+import { ApiError, get, getWithHeaders, patch, post, put } from '../../../shared/api/http-client'
 import type { CompleteExpedientRequest, ExpedientDetail, ExpedientRequest, ExpedientResponse, ExpedientSummary } from './api-types'
 
 export interface ExpedientSearchParams {
@@ -90,6 +90,12 @@ export function getExpedientById(id: number, signal?: AbortSignal): Promise<Expe
 
 export function getExpedientDetail(id: number, signal?: AbortSignal): Promise<ExpedientDetail> {
   return get<ExpedientDetail>(api.expedientDetail(id), signal)
+}
+
+/** Detalle con su versión (ETag) para enviarla como If-Match en el reemplazo académico. */
+export async function getVersionedExpedientDetail(id: number, signal?: AbortSignal): Promise<{ detail: ExpedientDetail; etag: string | null }> {
+  const { data, headers } = await getWithHeaders<ExpedientDetail>(api.expedientDetail(id), signal)
+  return { detail: data, etag: headers.get('ETag') }
 }
 
 export function createExpedient(

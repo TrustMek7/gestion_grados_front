@@ -78,6 +78,10 @@ interface BackendState {
   saveFailure: 'http' | 'network' | null
   nextResolutionId: number
   saveGate?: Promise<void>
+  version: number
+  ifMatch: (string | undefined)[]
+  /** Simula que otra sesión guardó entre el GET de la base y el PUT. */
+  concurrentChange?: boolean
 }
 
 test('intercambia cargos recreando las asignaciones y conserva IDs al guardar otra vez', async ({ page }) => {
@@ -110,6 +114,30 @@ test('conserva cambios ajenos recientes y rechaza el borrador de una sección mo
   await expect(page.getByRole('alert')).toContainText('Esta sección cambió en el servidor')
   expect(state.academicCalls).toHaveLength(1)
   await expect(page.getByLabel('Docente *', { exact: true }).nth(1)).toHaveValue('2')
+})
+
+test('envía el ETag del detalle como If-Match en el reemplazo académico', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('3')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Asesor guardado correctamente.')
+  expect(state.ifMatch).toEqual(['"v1"'])
+  await page.getByRole('button', { name: 'Guardar jurado', exact: true }).click()
+  await expect.poll(() => state.ifMatch.length).toBe(2)
+  expect(state.ifMatch[1]).toBe('"v2"')
+})
+
+test('412 por un cambio concurrente conserva el borrador y no muestra éxito', async ({ page }) => {
+  const state = createState()
+  await openAssignments(page, state, 'ADMIN_GT')
+  state.concurrentChange = true
+  await page.getByLabel('Docente *', { exact: true }).first().selectOption('3')
+  await page.getByRole('button', { name: 'Guardar asesor', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Esta sección cambió en el servidor')
+  await expect(page.getByText('Asesor guardado correctamente.')).toHaveCount(0)
+  await expect(page.getByLabel('Docente *', { exact: true }).first()).toHaveValue('3')
+  expect(state.detail.advisor!.teacherId).toBe(1)
 })
 
 test('bloquea guardados paralelos y limpia el formulario al quitar asesor', async ({ page }) => {
@@ -158,7 +186,7 @@ test('no envía fechas de sorteo fuera del rango permitido', async ({ page }) =>
 })
 
 function createState(): BackendState {
-  return { detail: structuredClone(initialDetail), academicCalls: [], detailRequests: 0, failDetail: false, saveFailure: null, nextResolutionId: 12 }
+  return { detail: structuredClone(initialDetail), academicCalls: [], detailRequests: 0, failDetail: false, saveFailure: null, nextResolutionId: 12, version: 1, ifMatch: [] }
 }
 
 function resolutionFor(body: AcademicRequest, clientId: string | null) {
@@ -238,7 +266,7 @@ async function installBackend(
         })
         return
       }
-      await route.fulfill({ json: state.detail })
+      await route.fulfill({ json: state.detail, headers: { ETag: `"v${state.version}"`, "Access-Control-Expose-Headers": "ETag" } })
       return
     }
     if (path === '/api/v1/catalogs/teachers') {
@@ -261,6 +289,13 @@ async function installBackend(
     if (path === '/api/v1/expedients/1/academic' && request.method() === 'PUT') {
       const body = request.postDataJSON() as AcademicRequest
       state.academicCalls.push(body)
+      const ifMatch = request.headers()['if-match']
+      state.ifMatch.push(ifMatch)
+      if (state.concurrentChange) state.version += 1
+      if (ifMatch && ifMatch !== `"v${state.version}"`) {
+        await route.fulfill({ status: 412, json: { status: 412, error: 'Precondition Failed', message: 'El expediente cambió en el servidor desde la última consulta.', validationErrors: {} } })
+        return
+      }
       if (state.saveGate) await state.saveGate
       if (state.saveFailure === 'network') {
         await route.abort()
@@ -271,6 +306,7 @@ async function installBackend(
         return
       }
       state.detail = detailFromRequest(state.detail, body)
+      state.version += 1
       await route.fulfill({ json: state.detail })
       return
     }

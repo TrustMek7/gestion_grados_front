@@ -56,6 +56,7 @@ export function CreatedExpedientNotice({ result }: { result: ExpedientCreationSt
         <Check size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
         <span>Expediente {result.number} creado correctamente. ID del sistema: {result.expedientId}.</span>
       </p>
+      {result.resolutionError && <p role="alert" className="rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm text-warning">{result.resolutionError}</p>}
       {result.pendingResearchWork && (
         <Card className="space-y-4 border-warning/40 p-5 sm:p-6">
           <div>

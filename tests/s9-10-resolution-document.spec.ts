@@ -119,7 +119,7 @@ test.describe('PDF de resoluciones', () => {
     }
   })
 
-  test('archivo > 20 MB rechazado en cliente', async ({ page }) => {
+  test('archivo > 10 MB rechazado en cliente', async ({ page }) => {
     await installBackend(page)
     await openResolutionForm(page)
 
@@ -127,13 +127,13 @@ test.describe('PDF de resoluciones', () => {
     await page.getByRole('textbox', { name: 'Número de resolución' }).fill('RES-TEST-002')
     const input = page.locator('input[type="file"]#resolution-pdf')
     if (await input.count()) {
-      const largeBuffer = Buffer.alloc(21 * 1024 * 1024, 'x')
+      const largeBuffer = Buffer.alloc(11 * 1024 * 1024, 'x')
       await input.setInputFiles({
         name: 'large.pdf',
         mimeType: 'application/pdf',
         buffer: largeBuffer,
       })
-      await expect(page.getByRole('alert')).toContainText('supera el límite de 20 MB')
+      await expect(page.getByRole('alert')).toContainText('supera el límite de 10 MB')
     }
   })
 

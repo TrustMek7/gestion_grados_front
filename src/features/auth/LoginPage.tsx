@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, FlaskConical, GraduationCap, LoaderCircle, LogIn, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, CircleAlert, FileCheck2, FlaskConical, FolderOpen, LoaderCircle, LogIn, ShieldCheck } from 'lucide-react'
 import { Navigate, useLocation } from 'react-router'
 import { brand } from '../../shared/config/brand'
 import { Button } from '../../shared/ui/Button'
@@ -8,6 +8,7 @@ import type { ComponentType } from 'react'
 import type { LoginScenario } from './mock-session'
 import { GOOGLE_CLIENT_ID, loadGoogleScript } from '../../services/googleAuth'
 import { isDemoAuthEnabled } from './auth-mode'
+import './login.css'
 
 interface BypassModuleExports {
   DevBypassButton?: ComponentType<{ disabled?: boolean }>
@@ -67,6 +68,8 @@ export function LoginPage() {
     // Solo carga Google Identity Services en entorno real de navegador (no en test automatizado)
     if (demoEnabled || !GOOGLE_CLIENT_ID) return
     let mounted = true
+    let resizeObserver: ResizeObserver | undefined
+    let contentObserver: MutationObserver | undefined
     loadGoogleScript().then(() => {
       if (!mounted) return
       if (window.google?.accounts?.id && googleBtnRef.current) {
@@ -80,38 +83,72 @@ export function LoginPage() {
           },
           auto_select: false,
         })
-        googleBtnRef.current.innerHTML = ''
-        window.google.accounts.id.renderButton(googleBtnRef.current, {
-          theme: 'outline',
-          size: 'large',
-          width: 320,
-          text: 'continue_with',
-          locale: 'es',
-          click_listener: () => {
-            setIsPrompting(true)
-          },
+        const host = googleBtnRef.current
+        let lastWidth = 0
+        const renderGoogleButton = () => {
+          if (!mounted || !window.google?.accounts?.id) return
+          const width = Math.min(400, Math.floor(host.clientWidth))
+          if (width < 200 || width === lastWidth) return
+          lastWidth = width
+          host.replaceChildren()
+          window.google.accounts.id.renderButton(host, {
+            theme: 'outline',
+            size: 'large',
+            width,
+            text: 'continue_with',
+            locale: 'es',
+            click_listener: () => { setIsPrompting(true) },
+          })
+          setGoogleReady(host.childElementCount > 0)
+        }
+        contentObserver = new MutationObserver(() => {
+          if (mounted) setGoogleReady(host.childElementCount > 0)
         })
-        setGoogleReady(true)
+        contentObserver.observe(host, { childList: true })
+        resizeObserver = new ResizeObserver(renderGoogleButton)
+        resizeObserver.observe(host)
+        renderGoogleButton()
       }
     }).catch(() => { if (mounted) setGoogleError('No se pudo cargar el acceso con Google. Recarga la página para volver a intentar.') })
-    return () => { mounted = false }
+    return () => {
+      mounted = false
+      resizeObserver?.disconnect()
+      contentObserver?.disconnect()
+    }
   }, [signInWithGoogle, demoEnabled])
 
   if (state.status === 'authenticated') return <Navigate to={returnPath(location.state)} replace />
 
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center bg-canvas px-4 py-10 sm:py-14">
-      <section aria-labelledby="login-title" className="w-full max-w-120 overflow-hidden rounded-xl border border-outline bg-white shadow-lg shadow-brand/5">
-        <div className="h-1.5 bg-brand" />
-        <div className="p-6 sm:p-10">
-          <div className="text-center">
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-xl bg-brand-soft/60 text-brand"><GraduationCap size={32} aria-hidden="true" /></div>
-            <p className="text-3xl font-bold tracking-wider text-brand">{brand.acronym}</p>
-            <p className="mt-2 text-xs leading-5 text-muted">{brand.university}</p>
-            <div className="my-6 h-px bg-outline" />
-            <p className="mb-2 text-[11px] font-medium tracking-widest text-muted uppercase">Acceso institucional</p>
-            <h1 id="login-title" className="text-2xl leading-8 font-semibold tracking-tight">{brand.application}</h1>
-            <p className="mt-3 text-sm leading-6 text-muted">Acceso exclusivo para el personal administrativo autorizado del área.</p>
+    <main className="login-page">
+      <section aria-labelledby="login-title" className="login-shell">
+        <aside className="login-institution" aria-label="Plataforma de gestión académica">
+          <div className="login-architecture" aria-hidden="true"><span /><span /><span /></div>
+          <div className="relative z-1 flex items-center gap-3 text-[10px] font-semibold tracking-[0.22em] uppercase text-white/80">
+            <span className="h-px w-8 bg-[#d5b47b]" /> Plataforma administrativa
+          </div>
+          <div className="relative z-1 my-auto py-16">
+            <p className="mb-5 text-xs font-medium tracking-[0.16em] uppercase text-[#e1c395]">Grados y Títulos</p>
+            <h2 className="max-w-88 text-[44px] leading-[1.12] font-medium tracking-[-0.045em] text-white">Cada expediente,<br />un nuevo <span className="font-serif italic text-[#e1c395]">logro.</span></h2>
+            <p className="mt-6 max-w-75 text-sm leading-7 text-white/70">Un espacio para organizar la información y acompañar cada etapa del proceso académico.</p>
+            <div className="mt-10 space-y-4">
+              <div className="flex items-center gap-3 text-xs text-white/85"><FolderOpen size={17} strokeWidth={1.5} className="text-[#e1c395]" aria-hidden="true" /> Expedientes y seguimiento académico</div>
+              <div className="flex items-center gap-3 text-xs text-white/85"><FileCheck2 size={17} strokeWidth={1.5} className="text-[#e1c395]" aria-hidden="true" /> Resoluciones y designaciones</div>
+            </div>
+          </div>
+          <div className="relative z-1 flex items-end justify-between gap-4 border-t border-white/15 pt-6">
+            <p className="text-[10px] leading-5 tracking-[0.12em] uppercase text-white/65">Universidad Nacional<br />de San Agustín de Arequipa</p>
+            <ArrowUpRight size={22} strokeWidth={1.25} className="text-[#e1c395]" aria-hidden="true" />
+          </div>
+        </aside>
+        <div className="login-access">
+          <div className="mb-10 sm:mb-12">
+            <img src={brand.logo} alt="Universidad Nacional de San Agustín" width={577} height={194} className="h-auto w-full max-w-64 object-contain" />
+          </div>
+          <div>
+            <p className="mb-4 flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-brand uppercase"><span className="size-1.5 rounded-full bg-[#b48c50]" aria-hidden="true" />Acceso institucional</p>
+            <h1 id="login-title" className="max-w-90 text-3xl leading-tight font-semibold tracking-[-0.04em] text-ink sm:text-[34px]">{brand.application}</h1>
+            <p className="mt-4 max-w-85 text-sm leading-6 text-muted">Ingresa con tu cuenta institucional para continuar a tu espacio de trabajo.</p>
           </div>
 
           {message && <div role="alert" className={`mt-6 flex gap-3 rounded-lg p-4 text-sm ${state.status === 'expired' ? 'bg-warning-soft text-warning' : 'bg-danger-soft text-danger'}`}>
@@ -119,13 +156,14 @@ export function LoginPage() {
             <div><h2 className="font-semibold">{message.title}</h2><p className="mt-1 text-xs leading-5">{message.description}</p></div>
           </div>}
 
-          <div className="mt-7 space-y-3">
+          <div data-google-panel className="mt-8 space-y-3 rounded-xl border border-outline bg-[#fcfaf8] p-4 sm:p-5">
+            <p className="mb-4 text-xs font-medium text-ink">Inicia sesión con Google</p>
             {googleError && <p role="alert" className="text-sm text-danger">{googleError}</p>}
             {/* Contenedor oficial de Google Identity Services con overlay de bloqueo anti-duplicados */}
-            <div className={`relative flex justify-center w-full min-h-[44px] ${googleReady ? '' : 'hidden'}`}>
+            <div className={`relative w-full justify-center ${demoEnabled ? 'hidden' : 'flex'}`}>
               <div
                 ref={googleBtnRef}
-                className={`w-full flex justify-center transition-opacity ${isBusy ? 'pointer-events-none opacity-40 select-none' : ''}`}
+                className={`flex min-w-0 w-full justify-center transition-opacity ${isBusy ? 'pointer-events-none opacity-40 select-none' : ''}`}
               />
               {isBusy && (
                 <div
@@ -154,7 +192,7 @@ export function LoginPage() {
             {/* Botón estándar del sistema (en pruebas o mientras carga Google) */}
             {!googleReady && (
               <Button
-                className="w-full"
+                className="min-h-12 w-full shadow-sm shadow-brand/10"
                 disabled={isBusy}
                 onClick={() => {
                   if (window.google?.accounts?.id) {
@@ -183,7 +221,7 @@ export function LoginPage() {
                 : isPrompting
                   ? 'Esperando selección de cuenta en la ventana de Google…'
                   : googleReady
-                    ? 'Acceso institucional UNSA mediante Google Identity Services.'
+                    ? 'Usa tu cuenta institucional @unsa.edu.pe.'
                     : !GOOGLE_CLIENT_ID
                       ? 'Configura VITE_GOOGLE_CLIENT_ID para habilitar el acceso con Google.'
                       : demoEnabled ? 'Acceso simulado. No se conecta con Google ni utiliza una cuenta real.' : 'Cargando acceso institucional con Google…'}
@@ -192,9 +230,9 @@ export function LoginPage() {
 
 
 
-          <div className="mt-6 flex gap-3 rounded-lg bg-brand-soft/40 p-4 text-muted">
-            <ShieldCheck size={19} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-            <p className="text-xs leading-5">El módulo está destinado al personal administrativo. Los estudiantes y docentes se registran como parte de los expedientes.</p>
+          <div className="mt-7 flex gap-3 text-muted">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft/50"><ShieldCheck size={17} strokeWidth={1.5} className="text-brand" aria-hidden="true" /></div>
+            <div><p className="text-xs font-medium text-ink">Solo personal autorizado</p><p className="mt-1 text-xs leading-5">Utiliza tu correo <span className="font-medium text-brand">@unsa.edu.pe</span>. Si necesitas acceso, comunícate con el administrador del sistema.</p></div>
           </div>
 
           {demoEnabled && <details className="mt-6 border-t border-outline pt-5">
@@ -209,7 +247,7 @@ export function LoginPage() {
           </details>}
         </div>
       </section>
-      <footer className="mt-6 flex max-w-120 items-start gap-2 text-xs leading-5 text-muted">{demoEnabled && <FlaskConical size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}<p>{demoEnabled ? 'Prototipo de interfaz · UNSA. Los accesos y la sesión son de demostración.' : 'UNSA · Acceso exclusivo para personal administrativo autorizado.'}</p></footer>
+      <footer className="mt-6 flex max-w-160 items-start justify-center gap-2 px-2 text-center text-[11px] leading-5 text-muted">{demoEnabled && <FlaskConical size={14} className="mt-0.5 shrink-0" aria-hidden="true" />}<p>{demoEnabled ? 'Prototipo de interfaz · UNSA. Los accesos y la sesión son de demostración.' : 'Universidad Nacional de San Agustín de Arequipa · Plataforma de gestión administrativa'}</p></footer>
     </main>
   )
 }

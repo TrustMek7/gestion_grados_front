@@ -16,7 +16,7 @@ import type {
   ResolutionFormErrors,
 } from './resolution-form-model'
 import { useResolutionSave } from './hooks/use-resolution-save'
-import { RESOLUTION_PDF_MAX_BYTES, resolutionPdfEnabled, uploadResolutionDocument } from './api/resolution-document-service'
+import { resolutionPdfEnabled, resolutionPdfError, uploadResolutionDocument } from './api/resolution-document-service'
 
 interface ResolutionFormProps {
   initial?: ResolutionResponse
@@ -174,13 +174,14 @@ export function ResolutionForm({
             <label className="block text-sm font-medium" htmlFor="resolution-pdf">PDF de la resolución</label>
             <input id="resolution-pdf" className="mt-1 block w-full text-sm" type="file" accept="application/pdf,.pdf" onChange={(event) => {
               const selected = event.target.files?.[0] ?? null
-              if (selected && (selected.type !== 'application/pdf' || selected.size > RESOLUTION_PDF_MAX_BYTES)) {
-                setDocumentError(selected.type !== 'application/pdf' ? 'Selecciona un archivo PDF.' : 'El archivo supera el límite de 20 MB.')
+              const invalid = selected && resolutionPdfError(selected)
+              if (invalid) {
+                setDocumentError(invalid)
                 event.target.value = ''
                 setPdfFile(null)
               } else { setDocumentError(''); setPdfFile(selected) }
             }} />
-            <p className="mt-1 text-xs text-muted">Hasta 20 MB. La carga depende del endpoint pendiente del backend.</p>
+            <p className="mt-1 text-xs text-muted">PDF de hasta 10 MB. Se guarda en el servidor y reemplaza al documento anterior.</p>
           </div>}
         </fieldset>
         <div className="flex flex-wrap justify-end gap-3">

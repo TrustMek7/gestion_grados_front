@@ -2,11 +2,12 @@ import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, NetworkError } from '../../../shared/api/http-client'
 import { AcademicPreservationError } from '../academic/academic-request-mapper'
 import { replaceAcademic } from '../api/academic-service'
-import { getExpedientDetail } from '../api/expedients-service'
+import { getExpedientDetail, getVersionedExpedientDetail } from '../api/expedients-service'
 import type { AcademicRequest } from '../api/academic-types'
 import type { ExpedientDetail } from '../api/api-types'
 
 type AcademicSection = 'advisor' | 'jury' | 'draws' | 'defense'
+const changedMessage = 'Esta sección cambió en el servidor. Recarga el expediente antes de guardar; tu borrador se conserva y no se aplicó ningún reemplazo.'
 const pending = new Set<number>()
 const listeners = new Map<number, Set<() => void>>()
 function notify(id: number) { listeners.get(id)?.forEach((listener) => listener()) }
@@ -41,15 +42,15 @@ export function useAcademicSave(
     setSuccess('')
     setFieldErrors({})
     try {
-      // /academic reemplaza todo el agregado. Conservar las otras secciones más recientes.
-      // El backend todavía necesita una versión/ETag para cerrar la carrera entre GET y PUT.
-      const latest = await getExpedientDetail(backendId)
+      // /academic reemplaza todo el agregado. Conservar las otras secciones más recientes;
+      // If-Match con el ETag de esta lectura cierra la carrera entre GET y PUT.
+      const { detail: latest, etag } = await getVersionedExpedientDetail(backendId)
       if (latest.summary.id !== backendId) throw new Error('Detalle de otro expediente')
       if (JSON.stringify(latest[section]) !== JSON.stringify(sectionBaseline.current)) {
-        setError('Esta sección cambió en el servidor. Recarga el expediente antes de guardar; tu borrador se conserva y no se envió ningún reemplazo.')
+        setError(changedMessage)
         return false
       }
-      const response = await replaceAcademic(backendId, buildRequest(latest))
+      const response = await replaceAcademic(backendId, buildRequest(latest), undefined, etag)
       let saved = response
       let refreshFailed = false
       try {
@@ -69,6 +70,8 @@ export function useAcademicSave(
     } catch (cause: unknown) {
       if (cause instanceof AcademicPreservationError) {
         setError(cause.message)
+      } else if (cause instanceof ApiError && cause.status === 412) {
+        setError(changedMessage)
       } else if (cause instanceof ApiError) {
         setError(cause.message)
         setFieldErrors(cause.validationErrors)

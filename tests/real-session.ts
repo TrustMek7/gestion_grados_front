@@ -14,8 +14,12 @@ export async function prepareRealSession(page: Page, restored = true) {
     if (restored) sessionStorage.setItem('unsa.auth-token', token)
     ;(window as unknown as { google: unknown }).google = { accounts: { id: {
       initialize: (config: { callback: (response: { credential: string }) => void }) => { (window as unknown as { qaGoogleCallback: typeof config.callback }).qaGoogleCallback = config.callback },
-      renderButton: (parent: HTMLElement) => {
+      renderButton: (parent: HTMLElement, options: { width?: number }) => {
+        // GIS necesita un contenedor visible para calcular el botón.
+        if (parent.getBoundingClientRect().width === 0) return
         const button = document.createElement('button')
+        button.style.width = `${options.width ?? 320}px`
+        button.style.minHeight = '44px'
         button.textContent = 'Continuar con Google'
         button.onclick = () => (window as unknown as { qaGoogleCallback: (response: { credential: string }) => void }).qaGoogleCallback({ credential: token })
         parent.append(button)
