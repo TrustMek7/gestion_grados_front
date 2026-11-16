@@ -13,6 +13,8 @@ import { StatCard } from './components/StatCard'
 import { StatusDistribution } from './components/StatusDistribution'
 import { UpcomingDefenses } from './components/UpcomingDefenses'
 import { RecentDossiers } from './components/RecentDossiers'
+import { useAuth } from '../auth/auth-context'
+import { ServerDashboardPage } from './ServerDashboardPage'
 
 const shortcuts = [
   { label: 'Reporte de graduados', description: 'Estadísticas y acreditación', icon: ChartNoAxesCombined, path: '/reportes' },
@@ -21,6 +23,11 @@ const shortcuts = [
 ]
 
 export function DashboardPage() {
+  const { state } = useAuth()
+  return state.status === 'authenticated' && !state.isDemo ? <ServerDashboardPage /> : <DemoDashboardPage />
+}
+
+function DemoDashboardPage() {
   const { records: allRecords } = useDossiers()
   const schools = [...new Set(allRecords.map((item) => item.school))].sort((a, b) => a.localeCompare(b, 'es'))
   const years = [...new Set(allRecords.map((item) => item.openedAt.slice(0, 4)))].sort().reverse()

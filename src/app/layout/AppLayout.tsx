@@ -10,7 +10,8 @@ import { useAuth } from '../../features/auth/auth-context'
 import { mockUser } from '../../features/auth/mock-session'
 
 export function AppLayout() {
-  const { signOut } = useAuth()
+  const { state, signOut } = useAuth()
+  const isDemo = state.status !== 'authenticated' || state.isDemo
   const { pathname } = useLocation()
   const drawer = useRef<HTMLDialogElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -68,16 +69,22 @@ export function AppLayout() {
             <Button variant="ghost" className="px-2 xl:hidden" aria-label="Abrir menú" aria-haspopup="dialog" aria-controls="mobile-navigation" onClick={() => drawer.current?.showModal()}><Menu size={22} aria-hidden="true" /></Button>
             <nav aria-label="Ruta de navegación" className="min-w-0 text-sm">
               <ol className="flex items-center gap-2 sm:gap-3">
-                <li><Link to="/inicio" className="font-semibold text-brand">UNSA</Link></li>
-                <li aria-hidden="true"><ChevronRight size={14} className="text-muted" /></li>
+                {/* En escritorio el logo ya está en la barra lateral; el escudo solo acompaña al menú móvil. */}
+                <li className="shrink-0 xl:hidden"><Link to="/inicio" aria-label="UNSA · Ir al inicio" className="block rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"><img src={brand.crest} alt="" width={36} height={36} className="size-9 object-contain" /></Link></li>
+                <li aria-hidden="true" className="xl:hidden"><ChevronRight size={14} className="text-muted" /></li>
                 <li aria-current="page" className="truncate font-medium">{current}</li>
               </ol>
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <div className="hidden text-right lg:block"><p className="text-xs font-medium">{mockUser.name}</p><p className="mt-1 text-[11px] text-muted">Sesión simulada</p></div>
-            <Badge>Demo</Badge>
-            <Button variant="ghost" className="px-2" aria-label="Cerrar sesión" title="Cerrar sesión de demostración" onClick={signOut}><LogOut size={19} aria-hidden="true" /></Button>
+            <div className="hidden text-right lg:block">
+              <p className="text-xs font-medium">{state.status === 'authenticated' && state.user ? state.user.name : mockUser.name}</p>
+              <p className="mt-1 text-[11px] text-muted">{state.status === 'authenticated' && state.user ? state.user.email : 'Sesión simulada'}</p>
+            </div>
+            <Badge tone={isDemo ? 'neutral' : 'success'}>
+              {isDemo ? 'Demo' : 'UNSA'}
+            </Badge>
+            <Button variant="ghost" className="px-2" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={signOut}><LogOut size={19} aria-hidden="true" /></Button>
           </div>
         </header>
 

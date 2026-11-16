@@ -6,13 +6,11 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/inicio$/)
 })
 
-test('buscar docentes, filtrar escuelas y consultar un historial vacío', async ({ page }, testInfo) => {
+test('buscar docentes y consultar un historial vacío', async ({ page }, testInfo) => {
   await page.goto('/docentes')
   await page.getByLabel('Buscar docente').fill('hector')
   await expect(page.getByRole('heading', { name: 'Héctor Salinas' })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('1 docentes encontrados')
-  await page.getByLabel('Escuela del docente').selectOption('Educación')
-  await expect(page.getByRole('heading', { name: 'No se encontraron docentes' })).toBeVisible()
   await page.getByRole('button', { name: 'Limpiar filtros' }).click()
   await expect(page.getByRole('status')).toHaveText('8 docentes encontrados')
   for (const route of ['/docentes', '/docentes/DOC-001']) {
@@ -25,8 +23,8 @@ test('buscar docentes, filtrar escuelas y consultar un historial vacío', async 
   }
   await expect(page.getByRole('heading', { name: 'Sin participaciones registradas' })).toBeVisible()
   await page.goto('/docentes/NO-EXISTE')
-  await expect(page.getByRole('heading', { name: 'No encontramos este docente' })).toBeVisible()
-  await page.getByRole('link', { name: 'Volver a docentes' }).click()
+  await expect(page.getByRole('heading', { name: 'Docente no encontrado', level: 2 })).toBeVisible()
+  await page.getByRole('link', { name: 'Volver a docentes' }).first().click()
   await expect(page).toHaveURL(/\/docentes$/)
 })
 

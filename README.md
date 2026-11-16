@@ -11,12 +11,18 @@ panel modal en pantallas pequeñas, con cierre por Escape, fondo o selección.
 Rutas: `/login`, `/inicio`, `/expedientes`, `/docentes`, `/reportes` y `/administracion`.
 El inicio muestra indicadores, estados, próximas sustentaciones y expedientes
 recientes. Expedientes permite registrar, consultar y editar datos básicos.
-Docentes, reportes y administración cuentan con sus pantallas de demostración.
+Docentes y reportes conservan pantallas de demostración. Administración consume
+las APIs de carga histórica y accesos en sesión real.
 Todo el acceso es mock: no hay SDK de Google, peticiones
 de autenticación, tokens, contratos de API ni conexión al backend.
 Las referencias originales se conservan en `mockups/`.
 
 ## Requisitos y ejecución
+
+La carga de PDF de resoluciones queda desactivada por defecto. Para habilitar el
+control experimental en desarrollo, define `VITE_FEATURE_RESOLUTION_PDF=true` en
+tu entorno local. Requiere el endpoint backend pendiente N1; sin ese endpoint la
+resolución se guarda, pero la subida informa el error y no afirma éxito.
 
 Node.js 22.13 o superior de la rama 22, o Node.js 24 o superior, y npm.
 
@@ -70,6 +76,10 @@ No hay peticiones de datos, API ni contratos propuestos.
 
 ## Expedientes (mock)
 
+Esta sección describe exclusivamente la demostración local. Los expedientes con
+`backendId` usan el detalle y las secciones académicas reales descritas más abajo;
+no leen ni escriben el almacenamiento DEMO.
+
 - `/expedientes`: listado con búsqueda por número, graduando, código o título del
   trabajo; filtros combinados por escuela, año de ingreso, modalidad y estado.
 - `/expedientes/nuevo`: formulario de registro con campos obligatorios, número
@@ -106,6 +116,22 @@ básica conserva estas secciones y valida la cronología de sorteos y sustentaci
 Los registros de entregas anteriores se recuperan sin exigir información académica;
 sus fechas de sustentación se conservan. Los ejemplos Sustentado/Completado se
 interpretan como Aprobado mientras no se registre un resultado explícito.
+
+### Expedientes del backend (S9-10)
+
+- El detalle consume `GET /api/v1/expedients/{id}/detail`.
+- La sección de resoluciones muestra y administra registros del expediente con
+  `/api/v1/resolutions`; el borrado verifica sus vínculos y se bloquea si el
+  detalle no se puede comprobar o si la resolución está asociada.
+- Asesor y jurado pueden vincularse a resoluciones existentes al guardar.
+- La sección de sorteos registra resultados externos, docentes seleccionados,
+  fecha y resolución mediante `PUT /api/v1/expedients/{id}/academic`.
+- Ese PUT reemplaza el agregado académico completo. El front compone el payload
+  con los registros e IDs del detalle, y el backend conserva `fileUrl` de las
+  resoluciones existentes. No se envían registros DEMO. Fechas heredadas
+  ausentes bloquean el envío hasta que se completen.
+- Las acciones de escritura se muestran solo a `ADMIN_GT`. La sustentación y
+  aprobación de plan siguen fuera de esta entrega.
 
 ## Docentes (mock)
 
@@ -149,7 +175,22 @@ descarga. Los textos se escriben como valores, no como fórmulas. ExcelJS se car
 bajo demanda al exportar; su paquete añade aproximadamente 256 KB comprimidos
 a esa descarga, separado de la carga inicial de la aplicación.
 
-## Administración (mock)
+## Administración con backend
+
+En sesión real, `/administracion` permite descargar la plantilla XLSX del backend,
+previsualizar con `POST /data-imports/preview`, confirmar explícitamente y consultar
+los lotes guardados. Solo se importan filas VALID; OBSERVED y REJECTED se omiten.
+Si se pierde la respuesta de confirmación, se consulta el lote antes de otra acción.
+La sección de accesos usa GET/POST /accesses y PATCH /accesses/{id}/active; los
+cambios se muestran tras respuesta válida del servidor. No permite desactivar
+la propia cuenta desde esta pantalla.
+
+Contrato y pedido al equipo backend en
+[ADMINISTRACION_PARA_BACKEND.md](docs/ADMINISTRACION_PARA_BACKEND.md).
+La integración mantiene pendientes dos errores HTTP del backend (500 en lugar de
+400 para plantilla inválida y de 409 para confirmación repetida).
+
+## Administración en demostración
 
 `/administracion` muestra la carga histórica; `?seccion=accesos` abre la simulación
 de accesos administrativos. La plantilla y los datos son de demostración.
@@ -236,6 +277,14 @@ recarga, historial, foco por teclado, cierre del menú y ausencia de desborde
 horizontal entre 320 y 1920 px. Las capturas quedan en `test-results/`, ignorado
 por Git. La compilación incluye también el chequeo de tipos de las pruebas.
 
+## Pruebas automáticas
+
+El frontend cuenta con una suite integral de 33 pruebas autónomas End-to-End con Playwright que verifican la interacción de todos los controles y botones, formularios reactivos, sugerencias de especialidad, filtros y transiciones de estados (RF-GT-02 y RF-GT-05).
+
+La documentación técnica, matriz de validación de botones y reporte de ejecución se encuentra centralizada en:
+👉 [Documentación de Pruebas y Validación de Botones (PRUEBAS.md)](./PRUEBAS.md)
+
+
 ## Rutas en despliegue
 
 `vercel.json` configura el retorno a `index.html` para las rutas de la SPA.
@@ -244,8 +293,12 @@ abrir y recargar rutas directamente. No se ha realizado ningún despliegue.
 
 ## Variables de entorno
 
-`.env.example` documenta una URL propuesta del backend, todavía sin consumir.
-Cuando sea necesario, copiarlo a `.env.local` y ajustar los valores.
+`.env.example` documenta la URL del backend que consume el cliente HTTP.
+Copiarlo a `.env.local` y ajustar los valores del ambiente.
+`VITE_API_BASE_URL` debe apuntar a la URL base de la API, incluida la ruta
+`/api/v1`.
+`VITE_AUTH_MODE=real` fuerza el acceso real también en desarrollo; los builds
+de QA/producción siempre requieren validación de usuario mediante `/auth/me`.
 Todas las variables `VITE_*` son públicas en el navegador: no colocar
 contraseñas, claves privadas ni secretos OAuth/JWT.
 
@@ -257,3 +310,17 @@ y archivos de credenciales. Los mockups ya versionados se mantienen.
 
 Cada entrega se verifica y se detiene para que el responsable haga el commit
 y el push antes de autorizar la siguiente.
+
+## Autenticación e Inicio de Paulo
+
+El contrato de las APIs, cambios del frontend, hallazgos para backend y pasos
+manuales/automáticos se describen en
+[API y pruebas de Paulo](docs/API_Y_PRUEBAS_PAULO.md).
+El archivo [OpenAPI](docs/CONTRATO_AUTH_DASHBOARD.openapi.json) permite compartir
+los esquemas exactos con backend.
+
+`npm run qa:login` captura la sesión de la aplicación después del ingreso manual
+a Google. `npm run qa:auth:api -- --session` verifica la autorización del backend.
+`npm run qa:dashboard:db -- --year=2026 --ui` compara SQL, API y las tarjetas
+reales. Las comprobaciones reportan diferencias pendientes y devuelven código 1
+cuando el backend o el ambiente no cumplen las reglas acordadas.

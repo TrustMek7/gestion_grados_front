@@ -7,6 +7,7 @@ dist-ssr/
 coverage/
 test-results/
 playwright-report/
+.auth/
 *.tsbuildinfo
 .env
 .env.*
@@ -20,3 +21,6 @@ playwright-report/
 .DS_Store
 Thumbs.db
 .vercel/
+
+# Bypass local de desarrollo
+src/features/auth/dev-bypass.*

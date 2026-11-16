@@ -35,7 +35,7 @@ test('resoluciones vinculadas, asesor, jurado y búsqueda persisten al recargar'
   await page.reload()
   await expect(page.getByLabel('Docente asesor', { exact: true })).toHaveValue('DOC-001')
   await expect(page.getByLabel('Secretario', { exact: true })).toHaveValue('DOC-003')
-  await page.getByRole('link', { name: 'Resoluciones', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Resoluciones', exact: true }).click()
   await expect(page.getByText(/Referencia PDF: prueba.pdf/)).toBeVisible()
   await page.getByRole('button', { name: 'Editar resolución RES-DEMO-TEST' }).click()
   await page.getByLabel('Tipo de resolución').selectOption('Asesor')
