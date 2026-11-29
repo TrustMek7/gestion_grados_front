@@ -9,6 +9,12 @@ export const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ||
   '1057211665863-ltc8etssds12rvru95v9nn61ene5rqeb.apps.googleusercontent.com'
 
+export interface GooglePromptNotification {
+  isNotDisplayed?: () => boolean
+  isSkippedMoment?: () => boolean
+  isDismissedMoment?: () => boolean
+}
+
 declare global {
   interface Window {
     google?: {
@@ -34,7 +40,7 @@ declare global {
               click_listener?: () => void
             }
           ) => void
-          prompt: () => void
+          prompt: (momentListener?: (notification: GooglePromptNotification) => void) => void
         }
       }
     }

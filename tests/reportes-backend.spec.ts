@@ -98,7 +98,7 @@ test('errores del servidor no muestran datos demo y permiten reintentar', async 
   await page.route('**/api/v1/reports/**', (route) => route.fulfill({ status: 500, json: { message: 'No se pudo consultar el reporte' } }))
   await page.goto('/reportes?tipo=trabajos')
   await expect(page.getByRole('alert').filter({ hasText: 'No se pudo consultar el reporte' })).toBeVisible()
-  await expect(page.getByText('No se pudieron cargar los catálogos de filtros.')).toBeVisible()
+  await expect(page.getByText(/No se pudieron cargar los catálogos de escuelas, modalidades, docentes/)).toBeVisible()
   await expect(page.getByLabel('Indicadores del reporte')).toHaveCount(0)
   await page.route('**/api/v1/reports/**', (route) => route.fulfill({ json: { title: 'Trabajos sustentados', columns: ['Escuela', 'Año', 'Expediente', 'Graduando', 'Trabajo', 'Modalidad', 'Fecha', 'Resultado'], rows: [['Escuela QA', 2025, 'QA-1', 'Ana', 'Tesis A', 'Tesis', '2025-06-01', 'Aprobado']] } }))
   await page.getByRole('button', { name: 'Reintentar reporte' }).click()
@@ -108,4 +108,22 @@ test('errores del servidor no muestran datos demo y permiten reintentar', async 
   await expect(page.getByRole('alert').filter({ hasText: 'reporte incompleto o inconsistente' })).toBeVisible()
   await page.getByLabel('Año de sustentación').fill('99')
   await expect(page.getByText('Ingresa un año de cuatro dígitos a partir de 1900.')).toBeVisible()
+})
+
+test('el filtro por docente sigue disponible si falla el catálogo de escuelas', async ({ page }) => {
+  await prepareRealSession(page)
+  await page.route('**/api/v1/catalogs/schools', (route) => route.fulfill({ status: 503, json: {} }))
+  await page.route('**/api/v1/catalogs/degree-modalities', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/catalogs/teachers', (route) => route.fulfill({ json: [
+    { id: 21, fullName: 'Docente de prueba', email: null, documentNumber: null },
+  ] }))
+  await page.route('**/api/v1/reports/teachers**', (route) => route.fulfill({ json: teachers }))
+
+  await page.goto('/reportes?tipo=docentes')
+
+  await expect(page.getByRole('alert')).toContainText('escuelas')
+  await expect(page.getByLabel('Docente')).toBeEnabled()
+  await expect(page.getByLabel('Docente').locator('option')).toContainText(['Docente de prueba'])
+  await page.getByLabel('Docente').selectOption('21')
+  await expect(page.getByText('Datos del servidor')).toBeVisible()
 })

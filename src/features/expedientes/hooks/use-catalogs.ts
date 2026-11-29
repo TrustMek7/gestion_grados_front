@@ -9,8 +9,11 @@ export interface CatalogsState {
   statuses: CatalogItem[]
   loading: boolean
   error: string | null
+  problems: { schools: string | null; modalities: string | null; statuses: string | null }
   reload: () => void
 }
+
+type CatalogKey = keyof CatalogsState['problems']
 
 const catalogsTimeoutMs = 15_000
 
@@ -38,7 +41,20 @@ function catalogErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status >= 500) {
     return 'El servidor no pudo cargar los catálogos. Intenta nuevamente.'
   }
+  if (error instanceof Error && error.message.includes('respuesta inválida')) return error.message
   return 'No se pudieron cargar los catálogos. Intenta nuevamente.'
+}
+
+const catalogLabels: Record<CatalogKey, string> = {
+  schools: 'escuelas profesionales',
+  modalities: 'modalidades',
+  statuses: 'estados de expediente',
+}
+
+function noActiveOptions(items: CatalogItem[], label: string): string | null {
+  return items.some((item) => item.active)
+    ? null
+    : `El servidor no tiene ${label} activos. Solicita que carguen el catálogo y vuelve a intentarlo.`
 }
 
 function isAbortError(error: unknown): boolean {
@@ -50,8 +66,12 @@ export function useCatalogs(): CatalogsState {
   const [schools, setSchools] = useState<CatalogItem[]>([])
   const [modalities, setModalities] = useState<CatalogItem[]>([])
   const [statuses, setStatuses] = useState<CatalogItem[]>([])
+  const [requestProblems, setRequestProblems] = useState<Record<CatalogKey, string | null>>({
+    schools: null,
+    modalities: null,
+    statuses: null,
+  })
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
 
   const reload = useCallback(() => setReloadCount((count) => count + 1), [])
@@ -64,7 +84,6 @@ export function useCatalogs(): CatalogsState {
 
     async function loadCatalogs() {
       setLoading(true)
-      setError(null)
       try {
         const timeout = new Promise<never>((_, reject) => {
           timeoutId = window.setTimeout(() => {
@@ -74,7 +93,7 @@ export function useCatalogs(): CatalogsState {
           }, catalogsTimeoutMs)
         })
         const results = await Promise.race([
-          Promise.all([
+          Promise.allSettled([
             getSchools(signal),
             getModalities(signal),
             getStatuses(signal),
@@ -83,12 +102,30 @@ export function useCatalogs(): CatalogsState {
         ])
         if (signal.aborted) return
         const [schoolsResult, modalitiesResult, statusesResult] = results
-        setSchools(schoolsResult)
-        setModalities(modalitiesResult)
-        setStatuses(statusesResult)
+        const nextProblems: Record<CatalogKey, string | null> = {
+          schools: null,
+          modalities: null,
+          statuses: null,
+        }
+        const applyResult = (key: CatalogKey, result: PromiseSettledResult<CatalogItem[]>, setItems: (items: CatalogItem[]) => void) => {
+          if (result.status === 'fulfilled') {
+            setItems(result.value)
+            return
+          }
+          setItems([])
+          if (!isAbortError(result.reason)) nextProblems[key] = `${catalogLabels[key]}: ${catalogErrorMessage(result.reason)}`
+        }
+        applyResult('schools', schoolsResult, setSchools)
+        applyResult('modalities', modalitiesResult, setModalities)
+        applyResult('statuses', statusesResult, setStatuses)
+        setRequestProblems(nextProblems)
       } catch (loadError) {
         if ((timedOut || !signal.aborted) && !isAbortError(loadError)) {
-          setError(catalogErrorMessage(loadError))
+          const message = catalogErrorMessage(loadError)
+          setSchools([])
+          setModalities([])
+          setStatuses([])
+          setRequestProblems({ schools: message, modalities: message, statuses: message })
         }
       } finally {
         if (timeoutId !== undefined) window.clearTimeout(timeoutId)
@@ -100,5 +137,12 @@ export function useCatalogs(): CatalogsState {
     return () => controller.abort()
   }, [reloadCount])
 
-  return { schools, modalities, statuses, loading, error, reload }
+  const problems = {
+    schools: requestProblems.schools ?? noActiveOptions(schools, catalogLabels.schools),
+    modalities: requestProblems.modalities ?? noActiveOptions(modalities, catalogLabels.modalities),
+    statuses: requestProblems.statuses ?? noActiveOptions(statuses, catalogLabels.statuses),
+  }
+  const error = Object.values(requestProblems).filter((value): value is string => Boolean(value)).join(' ') || null
+
+  return { schools, modalities, statuses, loading, error, problems, reload }
 }

@@ -9,6 +9,7 @@ import type { CommonFieldProps } from './form-types'
 
 interface GraduateSectionProps extends CommonFieldProps {
   schools: CatalogItem[]
+  schoolProblem?: string | null
   graduates: GraduateResponse[]
   graduatesLoading: boolean
   graduatesError: string | null
@@ -24,6 +25,7 @@ export function GraduateSection({
   update,
   disabled,
   schools,
+  schoolProblem,
   graduates,
   graduatesLoading,
   graduatesError,
@@ -32,6 +34,7 @@ export function GraduateSection({
   onRetryGraduates,
   editMode = false,
 }: GraduateSectionProps) {
+  const availableSchools = filterActiveCatalogItems(schools, Number(values.schoolId) || null)
   const query = graduateQuery.trim().toLocaleLowerCase('es')
   const filteredGraduates = graduates.filter((graduate) => {
     const fullName = `${graduate.firstNames} ${graduate.lastNames}`.toLocaleLowerCase('es')
@@ -94,9 +97,9 @@ export function GraduateSection({
               <InputField label="Nombres" value={values.firstNames} onChange={(event) => update('firstNames', event.target.value)} error={errors.firstNames} required maxLength={150} autoComplete="given-name" disabled={disabled} />
               <InputField label="Apellidos" value={values.lastNames} onChange={(event) => update('lastNames', event.target.value)} error={errors.lastNames} required maxLength={150} autoComplete="family-name" disabled={disabled} />
               <InputField label="Número de documento (opcional)" value={values.documentNumber} onChange={(event) => update('documentNumber', event.target.value)} error={errors.documentNumber} maxLength={30} autoComplete="off" disabled={disabled} />
-              <SelectField label="Escuela profesional *" value={values.schoolId} onChange={(event) => update('schoolId', event.target.value)} required error={errors.schoolId} disabled={disabled}>
-                <option value="">Selecciona una escuela</option>
-                {filterActiveCatalogItems(schools, Number(values.schoolId) || null).map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
+              <SelectField label="Escuela profesional *" value={values.schoolId} onChange={(event) => update('schoolId', event.target.value)} required error={errors.schoolId} disabled={disabled || availableSchools.length === 0}>
+                <option value="">{availableSchools.length ? 'Selecciona una escuela' : schoolProblem ?? 'No hay escuelas disponibles'}</option>
+                {availableSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
               </SelectField>
               <InputField label="Especialidad o programa (opcional)" value={values.academicProgram} onChange={(event) => update('academicProgram', event.target.value)} error={errors.academicProgram} maxLength={200} disabled={disabled} className="sm:col-span-2" />
             </div>
@@ -179,10 +182,10 @@ export function GraduateSection({
               onChange={(event) => update('schoolId', event.target.value)}
               required
               error={errors.schoolId}
-              disabled={disabled}
+              disabled={disabled || availableSchools.length === 0}
             >
-              <option value="">Selecciona una escuela</option>
-              {filterActiveCatalogItems(schools).map((school) => (
+              <option value="">{availableSchools.length ? 'Selecciona una escuela' : schoolProblem ?? 'No hay escuelas disponibles'}</option>
+              {availableSchools.map((school) => (
                 <option key={school.id} value={school.id}>{school.name}</option>
               ))}
             </SelectField>

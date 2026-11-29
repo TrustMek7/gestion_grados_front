@@ -17,7 +17,14 @@ import { DistributionCards } from './ReportDistribution'
 import { ReportResults, ReportTabs } from './ReportResults'
 
 interface Option { id: number; name: string }
-interface Catalogs { attempt: number; schools: Option[]; modalities: Option[]; teachers: Option[]; error?: string }
+interface Catalogs {
+  attempt: number
+  schools: Option[]
+  modalities: Option[]
+  teachers: Option[]
+  errors: { schools: boolean; modalities: boolean; teachers: boolean }
+  error?: string
+}
 
 export function ServerReportView({ type }: { type: ReportType }) {
   const [filters, setFilters] = useState<ServerReportFilters>(emptyServerReportFilters)
@@ -33,17 +40,33 @@ export function ServerReportView({ type }: { type: ReportType }) {
   const key = `${type}:${filters.year}:${filters.schoolId}:${filters.modalityId}:${filters.teacherId}:${attempt}`
   const data = result?.key === key ? result.data : undefined
   const error = result?.key === key ? result.error : undefined
-  const catalogsReady = catalogs?.attempt === catalogAttempt && !catalogs.error
+  const catalogsReady = catalogs?.attempt === catalogAttempt
   const cutoff = businessDate()
   const schoolName = catalogs?.schools.find((item) => String(item.id) === filters.schoolId)?.name ?? ''
   const report = data && buildServerReport(data, type, cutoff, schoolName)
 
   useEffect(() => {
     let active = true
-    Promise.all([getSchools(), getModalities(), getTeachers()]).then(([schools, modalities, teachers]) => {
-      if (active) setCatalogs({ attempt: catalogAttempt, schools, modalities, teachers: teachers.map((item) => ({ id: item.id, name: item.fullName })) })
-    }).catch(() => {
-      if (active) setCatalogs({ attempt: catalogAttempt, schools: [], modalities: [], teachers: [], error: 'No se pudieron cargar los catálogos de filtros.' })
+    Promise.allSettled([getSchools(), getModalities(), getTeachers()]).then(([schoolResult, modalityResult, teacherResult]) => {
+      if (!active) return
+      const errors = {
+        schools: schoolResult.status === 'rejected',
+        modalities: modalityResult.status === 'rejected',
+        teachers: teacherResult.status === 'rejected',
+      }
+      const failedCatalogs = [
+        errors.schools ? 'escuelas' : null,
+        errors.modalities ? 'modalidades' : null,
+        errors.teachers ? 'docentes' : null,
+      ].filter((name): name is string => Boolean(name))
+      setCatalogs({
+        attempt: catalogAttempt,
+        schools: schoolResult.status === 'fulfilled' ? schoolResult.value : [],
+        modalities: modalityResult.status === 'fulfilled' ? modalityResult.value : [],
+        teachers: teacherResult.status === 'fulfilled' ? teacherResult.value.map((item) => ({ id: item.id, name: item.fullName })) : [],
+        errors,
+        ...(failedCatalogs.length ? { error: `No se pudieron cargar los catálogos de ${failedCatalogs.join(', ')}. Los demás filtros siguen disponibles.` } : {}),
+      })
     })
     return () => { active = false }
   }, [catalogAttempt])
@@ -87,10 +110,10 @@ export function ServerReportView({ type }: { type: ReportType }) {
     <Card className="p-5 sm:p-6">
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <InputField label={yearLabel(type)} type="number" min={1900} max={9999} value={filters.year} placeholder="Todos los años" onChange={(event) => filter('year', event.target.value)} />
-        <SelectField label="Escuela del expediente" value={filters.schoolId} disabled={!catalogsReady} onChange={(event) => filter('schoolId', event.target.value)}><option value="">Todas las escuelas</option>{catalogs?.schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>
+        <SelectField label="Escuela del expediente" value={filters.schoolId} disabled={!catalogsReady || Boolean(catalogs?.errors.schools)} onChange={(event) => filter('schoolId', event.target.value)}><option value="">{catalogs?.errors.schools ? 'Catálogo de escuelas no disponible' : 'Todas las escuelas'}</option>{catalogs?.schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>
         {type === 'docentes'
-          ? <SelectField label="Docente" value={filters.teacherId} disabled={!catalogsReady} onChange={(event) => filter('teacherId', event.target.value)}><option value="">Todos los docentes</option>{catalogs?.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>
-          : type !== 'sorteos' && <SelectField label="Modalidad" value={filters.modalityId} disabled={!catalogsReady} onChange={(event) => filter('modalityId', event.target.value)}><option value="">Todas las modalidades</option>{catalogs?.modalities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>}
+          ? <SelectField label="Docente" value={filters.teacherId} disabled={!catalogsReady || Boolean(catalogs?.errors.teachers)} onChange={(event) => filter('teacherId', event.target.value)}><option value="">{catalogs?.errors.teachers ? 'Catálogo de docentes no disponible' : 'Todos los docentes'}</option>{catalogs?.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>
+          : type !== 'sorteos' && <SelectField label="Modalidad" value={filters.modalityId} disabled={!catalogsReady || Boolean(catalogs?.errors.modalities)} onChange={(event) => filter('modalityId', event.target.value)}><option value="">{catalogs?.errors.modalities ? 'Catálogo de modalidades no disponible' : 'Todas las modalidades'}</option>{catalogs?.modalities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>}
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => setAttempt((value) => value + 1)} disabled={!validYear}><RefreshCw size={16} aria-hidden="true" />Actualizar reporte</Button>

@@ -61,6 +61,43 @@ test('Google entrega credencial, pero la sesión solo se crea tras /auth/me auto
   await expect(page).toHaveURL(/\/login$/)
 })
 
+test('cancelar el acceso de Google mantiene al usuario fuera y no guarda credenciales', async ({ page }) => {
+  await prepareRealSession(page, false, { googleCallback: 'cancel' })
+  await page.goto('/login')
+
+  await page.getByRole('button', { name: 'Continuar con Google', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Cancelar', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+
+  await expect(page.getByRole('status')).toContainText('Usa tu cuenta institucional')
+  await expect(page.getByRole('button', { name: 'Continuar con Google', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).toBeNull()
+  await expect(page).toHaveURL(/\/login$/)
+})
+
+test('una respuesta de Google sin credencial no inicia una sesión', async ({ page }) => {
+  await prepareRealSession(page, false, { googleCallback: 'empty' })
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Continuar con Google', exact: true }).click()
+
+  await expect(page.getByRole('button', { name: 'Continuar con Google', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).toBeNull()
+  await expect(page).toHaveURL(/\/login$/)
+})
+
+test('una cancelación del prompt de Google restablece el botón sin iniciar sesión', async ({ page }) => {
+  await prepareRealSession(page, false, { promptMoment: 'skipped', renderGoogleButton: false })
+  await page.goto('/login')
+
+  const button = page.getByRole('button', { name: 'Continuar con Google', exact: true })
+  await expect(button).toBeEnabled()
+  await button.click()
+  await expect(button).toBeEnabled()
+
+  expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).toBeNull()
+  await expect(page).toHaveURL(/\/login$/)
+})
+
 for (const scenario of [
   { name: 'token inválido o vencido', status: 401, body: {}, title: 'Tu sesión ha vencido' },
   { name: 'cuenta no registrada', status: 403, body: {}, title: 'Acceso no autorizado' },

@@ -197,7 +197,11 @@ export function LoginPage() {
                 onClick={() => {
                   if (window.google?.accounts?.id) {
                     setIsPrompting(true)
-                    window.google.accounts.id.prompt()
+                    window.google.accounts.id.prompt((notification) => {
+                      if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.() || notification.isDismissedMoment?.()) {
+                        setIsPrompting(false)
+                      }
+                    })
                   } else if (demoEnabled) {
                     signIn(scenario)
                   } else {

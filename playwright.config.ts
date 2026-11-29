@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 const port = process.env.PLAYWRIGHT_PORT || '4173'
+const pdfOffPort = process.env.PLAYWRIGHT_PDF_OFF_PORT || '4174'
 const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({
@@ -29,7 +30,7 @@ export default defineConfig({
       testMatch: ['**/s9-10-resolution-document.spec.ts'],
       grep: /indicador apagado/,
       use: {
-        baseURL: `http://127.0.0.1:4174`,
+        baseURL: `http://127.0.0.1:${pdfOffPort}`,
         channel: process.env.PLAYWRIGHT_CHANNEL || 'chromium',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
@@ -43,8 +44,8 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `npm run dev -- --host 127.0.0.1 --port 4174 --strictPort`,
-      url: 'http://127.0.0.1:4174',
+      command: `npm run dev -- --host 127.0.0.1 --port ${pdfOffPort} --strictPort`,
+      url: `http://127.0.0.1:${pdfOffPort}`,
       reuseExistingServer: false,
       env: {
         VITE_FEATURE_RESOLUTION_PDF: 'false',

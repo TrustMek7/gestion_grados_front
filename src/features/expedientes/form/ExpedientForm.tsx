@@ -25,6 +25,7 @@ import { ExpedientDataSection } from './ExpedientDataSection'
 import { GraduateSection } from './GraduateSection'
 import type { ExpedientDraft } from './form-types'
 import { InitialResolutionSection } from './InitialResolutionSection'
+import { CatalogsNotice } from './CatalogsNotice'
 import { emptyInitialResolution, hasInitialResolution, validateInitialResolution } from './initial-resolution'
 import type { InitialResolution, InitialResolutionErrors } from './initial-resolution'
 
@@ -228,7 +229,9 @@ export function ExpedientForm() {
   const fieldErrorList = Object.entries(errors).map(([key, message]) => `${key}: ${message}`)
   const hasErrors = fieldErrorList.length > 0 || Boolean(serverError)
   const graduateBlocked = draft.graduateMode === 'existing' && (graduatesLoading || Boolean(graduatesError))
-  const submitDisabled = submitting || catalogs.loading || Boolean(catalogs.error) || graduateBlocked
+  const requiredCatalogProblem = catalogs.problems.modalities || catalogs.problems.statuses
+    || (draft.graduateMode === 'new' ? catalogs.problems.schools : null)
+  const submitDisabled = submitting || catalogs.loading || Boolean(requiredCatalogProblem) || graduateBlocked
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -245,13 +248,7 @@ export function ExpedientForm() {
         <span className="text-xs text-muted">Los campos marcados con * son obligatorios</span>
       </div>
 
-      {catalogs.loading && <p role="status" className="rounded-lg bg-canvas px-4 py-3 text-sm text-muted">Cargando catálogos institucionales…</p>}
-      {catalogs.error && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
-          <span>{catalogs.error}</span>
-          <Button variant="secondary" onClick={catalogs.reload}>Reintentar catálogos</Button>
-        </div>
-      )}
+      <CatalogsNotice loading={catalogs.loading} error={catalogs.error} problems={catalogs.problems} onRetry={catalogs.reload} />
 
       {hasErrors && (
         <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger focus:outline-2 focus:outline-offset-2 focus:outline-danger">
@@ -266,16 +263,19 @@ export function ExpedientForm() {
           values={draft}
           errors={errors}
           update={update}
-          disabled={catalogs.loading || Boolean(catalogs.error) || submitting}
+          disabled={catalogs.loading || submitting}
           modalities={catalogs.modalities}
           statuses={catalogs.statuses}
+          modalityProblem={catalogs.problems.modalities}
+          statusProblem={catalogs.problems.statuses}
         />
         <GraduateSection
           values={draft}
           errors={errors}
           update={update}
-          disabled={submitting || catalogs.loading || Boolean(catalogs.error)}
+          disabled={submitting || catalogs.loading}
           schools={catalogs.schools}
+          schoolProblem={catalogs.problems.schools}
           graduates={graduates}
           graduatesLoading={graduatesLoading}
           graduatesError={graduatesError}

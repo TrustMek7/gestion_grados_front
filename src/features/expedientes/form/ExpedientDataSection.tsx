@@ -10,6 +10,8 @@ import type { CommonFieldProps } from './form-types'
 interface ExpedientDataSectionProps extends CommonFieldProps {
   modalities: CatalogItem[]
   statuses: CatalogItem[]
+  modalityProblem?: string | null
+  statusProblem?: string | null
 }
 
 export function ExpedientDataSection({
@@ -19,7 +21,11 @@ export function ExpedientDataSection({
   disabled,
   modalities,
   statuses,
+  modalityProblem,
+  statusProblem,
 }: ExpedientDataSectionProps) {
+  const availableModalities = filterActiveCatalogItems(modalities, Number(values.modalityId) || null)
+  const availableStatuses = filterActiveCatalogItems(statuses, Number(values.statusId) || null)
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-outline bg-brand-soft/30 px-5 py-4 sm:px-6">
@@ -61,10 +67,10 @@ export function ExpedientDataSection({
           onChange={(event) => update('modalityId', event.target.value)}
           required
           error={errors.modalityId}
-          disabled={disabled}
+          disabled={disabled || availableModalities.length === 0}
         >
-          <option value="">Selecciona una modalidad</option>
-          {filterActiveCatalogItems(modalities, Number(values.modalityId) || null).map((item) => (
+          <option value="">{availableModalities.length ? 'Selecciona una modalidad' : modalityProblem ?? 'No hay modalidades disponibles'}</option>
+          {availableModalities.map((item) => (
             <option key={item.id} value={item.id}>{item.name}</option>
           ))}
         </SelectField>
@@ -74,10 +80,10 @@ export function ExpedientDataSection({
           onChange={(event) => update('statusId', event.target.value)}
           required
           error={errors.statusId}
-          disabled={disabled}
+          disabled={disabled || availableStatuses.length === 0}
         >
-          <option value="">Selecciona un estado</option>
-          {filterActiveCatalogItems(statuses, Number(values.statusId) || null).map((item) => (
+          <option value="">{availableStatuses.length ? 'Selecciona un estado' : statusProblem ?? 'No hay estados disponibles'}</option>
+          {availableStatuses.map((item) => (
             <option key={item.id} value={item.id}>{item.name}</option>
           ))}
         </SelectField>

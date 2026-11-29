@@ -21,6 +21,7 @@ import { mapApiErrorToFormErrors, validateExpedientForm } from '../form-validati
 import type { FormFieldErrors } from '../form-validation'
 import { ExpedientDataSection } from './ExpedientDataSection'
 import { GraduateSection } from './GraduateSection'
+import { CatalogsNotice } from './CatalogsNotice'
 import type { ExpedientDraft } from './form-types'
 import type { ExpedientCreationState } from './ExpedientForm'
 
@@ -108,7 +109,8 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
     return () => controller.abort()
   }, [id, reloadCount])
 
-  const catalogsLoading = catalogs.loading || Boolean(catalogs.error)
+  const catalogsLoading = catalogs.loading
+  const catalogsUnavailable = Boolean(catalogs.problems.schools || catalogs.problems.modalities || catalogs.problems.statuses)
   const isDirty = Boolean(snapshot && draft && !sameValues(draft, draftFromSnapshot(snapshot)))
 
   useEffect(() => {
@@ -232,15 +234,14 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
       </Link>
       <PageHeader title={`Editar expediente ${snapshot.expedient.number}`} description="Actualiza los datos del trámite, del graduando y del trabajo de investigación en una sola operación." />
 
-      {catalogs.loading && <p role="status" className="rounded-lg bg-canvas px-4 py-3 text-sm text-muted">Cargando catálogos institucionales…</p>}
-      {catalogs.error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger"><span>{catalogs.error}</span><Button variant="secondary" onClick={catalogs.reload}>Reintentar catálogos</Button></div>}
+      <CatalogsNotice loading={catalogs.loading} error={catalogs.error} problems={catalogs.problems} onRetry={catalogs.reload} />
       {hasErrors && <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger focus:outline-2 focus:outline-offset-2 focus:outline-danger"><p className="font-semibold">No se pudieron guardar todos los cambios</p>{serverError && <p className="mt-1">{serverError}</p>}{fieldErrorList.length > 0 && <ul className="mt-2 list-inside list-disc">{fieldErrorList.map((message) => <li key={message}>{message}</li>)}</ul>}</div>}
       {successMessage && <p role="status" className="rounded-lg border border-success/30 bg-success-soft p-4 text-sm text-success">{successMessage}</p>}
       {creationNotice?.resolutionError && <p role="alert" className="rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm text-warning">{creationNotice.resolutionError}</p>}
 
       <form noValidate onSubmit={submit} className="space-y-5">
-        <ExpedientDataSection values={draft} errors={errors} update={update} disabled={catalogsLoading || submitting} modalities={catalogs.modalities} statuses={catalogs.statuses} />
-        <GraduateSection values={draft} errors={errors} update={update} disabled={catalogsLoading || submitting} schools={catalogs.schools} graduates={[]} graduatesLoading={false} graduatesError={null} graduateQuery="" onGraduateQueryChange={() => undefined} onRetryGraduates={() => undefined} editMode />
+        <ExpedientDataSection values={draft} errors={errors} update={update} disabled={catalogsLoading || submitting} modalities={catalogs.modalities} statuses={catalogs.statuses} modalityProblem={catalogs.problems.modalities} statusProblem={catalogs.problems.statuses} />
+        <GraduateSection values={draft} errors={errors} update={update} disabled={catalogsLoading || submitting} schools={catalogs.schools} schoolProblem={catalogs.problems.schools} graduates={[]} graduatesLoading={false} graduatesError={null} graduateQuery="" onGraduateQueryChange={() => undefined} onRetryGraduates={() => undefined} editMode />
         <Card className="overflow-hidden">
           <div className="border-b border-outline bg-brand-soft/30 px-5 py-4 sm:px-6">
             <h2 className="text-base font-semibold">Título del trabajo de investigación</h2>
@@ -254,7 +255,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
         </Card>
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-4">
           <Link to="/expedientes" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:bg-brand-soft/40">Cancelar</Link>
-          <Button type="submit" disabled={submitting || catalogsLoading || !isDirty} aria-busy={submitting}><Save size={17} aria-hidden="true" />{submitting ? 'Guardando…' : 'Guardar cambios'}</Button>
+          <Button type="submit" disabled={submitting || catalogsLoading || catalogsUnavailable || !isDirty} aria-busy={submitting}><Save size={17} aria-hidden="true" />{submitting ? 'Guardando…' : 'Guardar cambios'}</Button>
         </div>
       </form>
     </div>
