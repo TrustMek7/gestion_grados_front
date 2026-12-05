@@ -7,14 +7,10 @@ import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { PageHeader } from '../../../shared/ui/PageHeader'
-import { getExpedientById, updateCompleteExpedient } from '../api/expedients-service'
-import { getGraduateById } from '../api/graduates-service'
-import { listResearchWorks } from '../api/research-works-service'
-import type { ExpedientResponse, GraduateResponse, ResearchWorkResponse } from '../api/api-types'
+import { getExpedientDetail, updateCompleteExpedient } from '../api/expedients-service'
+import type { ExpedientSummary } from '../api/api-types'
 import {
-  mapExpedientResponseToForm,
   mapFormToCompleteExpedientRequest,
-  mapGraduateResponseToForm,
 } from '../api/expedient-mappers'
 import { useCatalogs } from '../hooks/use-catalogs'
 import { mapApiErrorToFormErrors, validateExpedientForm } from '../form-validation'
@@ -24,18 +20,20 @@ import { GraduateSection } from './GraduateSection'
 import type { ExpedientDraft } from './form-types'
 import type { ExpedientCreationState } from './ExpedientForm'
 
-interface EditSnapshot {
-  expedient: ExpedientResponse
-  graduate: GraduateResponse
-  researchWork: ResearchWorkResponse | null
-}
-
-function draftFromSnapshot(snapshot: EditSnapshot): ExpedientDraft {
+function draftFromSnapshot(expedient: ExpedientSummary): ExpedientDraft {
   return {
-    ...mapExpedientResponseToForm(snapshot.expedient),
-    ...mapGraduateResponseToForm(snapshot.graduate),
+    number: expedient.number,
+    startDate: expedient.startDate,
+    graduateId: String(expedient.graduateId),
+    modalityId: String(expedient.modalityId ?? ''),
+    statusId: String(expedient.statusId ?? ''),
+    firstNames: expedient.graduateFirstNames ?? '',
+    lastNames: expedient.graduateLastNames ?? '',
+    documentNumber: expedient.documentNumber ?? '',
+    schoolId: String(expedient.schoolId ?? ''),
+    academicProgram: expedient.academicProgram ?? '',
     graduateMode: 'new',
-    researchTitle: snapshot.researchWork?.title ?? '',
+    researchTitle: expedient.researchTitle ?? '',
   }
 }
 
@@ -61,7 +59,7 @@ function sameValues<T>(left: T, right: T): boolean {
 
 export function ExpedientEditForm({ id, creationNotice }: { id: number; creationNotice?: ExpedientCreationState }) {
   const errorSummary = useRef<HTMLDivElement>(null)
-  const [snapshot, setSnapshot] = useState<EditSnapshot | null>(null)
+  const [snapshot, setSnapshot] = useState<ExpedientSummary | null>(null)
   const [draft, setDraft] = useState<ExpedientDraft | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<unknown>(null)
@@ -85,19 +83,10 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
     const { signal } = controller
     void (async () => {
       try {
-        const expedient = await getExpedientById(id, signal)
-        const [graduate, researchWorks] = await Promise.all([
-          getGraduateById(expedient.graduateId, signal),
-          listResearchWorks(signal),
-        ])
+        const { summary } = await getExpedientDetail(id, signal)
         if (signal.aborted) return
-        const nextSnapshot: EditSnapshot = {
-          expedient,
-          graduate,
-          researchWork: researchWorks.find((work) => work.expedientId === id) ?? null,
-        }
-        setSnapshot(nextSnapshot)
-        setDraft(draftFromSnapshot(nextSnapshot))
+        setSnapshot(summary)
+        setDraft(draftFromSnapshot(summary))
       } catch (error) {
         if (!signal.aborted) setLoadError(error)
       } finally {
@@ -144,7 +133,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
     setSuccessMessage('')
     const validationErrors = validateExpedientForm({
       ...draft,
-      existingResearchTitle: snapshot.researchWork?.title ?? null,
+      existingResearchTitle: snapshot.researchTitle,
     })
     setErrors(validationErrors)
     if (Object.keys(validationErrors).length > 0) {
@@ -153,7 +142,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
     }
 
     const selectedModality = catalogs.modalities.find((item) => item.id === Number(draft.modalityId))
-    const request = mapFormToCompleteExpedientRequest(draft, selectedModality?.name ?? snapshot.researchWork?.workType ?? null)
+    const request = mapFormToCompleteExpedientRequest(draft, selectedModality?.name ?? snapshot.researchWorkType)
     if (!isDirty) {
       setSuccessMessage('No hay cambios pendientes por guardar.')
       return
@@ -161,33 +150,9 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
 
     setSubmitting(true)
     try {
-      const updated = await updateCompleteExpedient(id, request)
-      const summary = updated.summary
-      const currentSnapshot: EditSnapshot = {
-        expedient: {
-          ...snapshot.expedient,
-          number: summary.number,
-          startDate: summary.startDate,
-          modalityId: summary.modalityId,
-          statusId: summary.statusId,
-        },
-        graduate: {
-          id: snapshot.graduate.id,
-          documentNumber: summary.documentNumber,
-          firstNames: summary.graduateFirstNames ?? draft.firstNames,
-          lastNames: summary.graduateLastNames ?? draft.lastNames,
-          schoolId: summary.schoolId,
-          academicProgram: summary.academicProgram,
-        },
-        researchWork: summary.researchWorkId === null ? null : {
-          id: summary.researchWorkId,
-          expedientId: id,
-          workType: summary.researchWorkType,
-          title: summary.researchTitle ?? '',
-        },
-      }
-      setSnapshot(currentSnapshot)
-      setDraft(draftFromSnapshot(currentSnapshot))
+      const { summary } = await updateCompleteExpedient(id, request)
+      setSnapshot(summary)
+      setDraft(draftFromSnapshot(summary))
       setSuccessMessage('Cambios guardados correctamente.')
     } catch (error) {
       if (error instanceof ApiError) {
@@ -230,7 +195,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
       <Link to="/expedientes" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand hover:underline">
         <ArrowLeft size={16} aria-hidden="true" />Volver al listado
       </Link>
-      <PageHeader title={`Editar expediente ${snapshot.expedient.number}`} description="Actualiza los datos del trámite, del graduando y del trabajo de investigación en una sola operación." />
+      <PageHeader title={`Editar expediente ${snapshot.number}`} description="Actualiza los datos del trámite, del graduando y del trabajo de investigación en una sola operación." />
 
       {catalogs.loading && <p role="status" className="rounded-lg bg-canvas px-4 py-3 text-sm text-muted">Cargando catálogos institucionales…</p>}
       {catalogs.error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger"><span>{catalogs.error}</span><Button variant="secondary" onClick={catalogs.reload}>Reintentar catálogos</Button></div>}

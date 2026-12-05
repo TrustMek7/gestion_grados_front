@@ -10,26 +10,21 @@ import { normalizeSearch } from '../dashboard/dashboard-model'
 import { useDossiers } from '../expedientes/dossier-context'
 import { mockTeachers } from './docentes.mock'
 import { teacherHistory } from './teacher-history'
-import { useTeachersCatalog } from './api/use-teachers-page'
-import type { TeacherHistoryItem } from './teacher-history'
-
-function countAsesorias(history: TeacherHistoryItem[]) {
-  return history.filter((item) => item.participation.toLowerCase().includes('asesor')).length
-}
-
-function countJurado(history: TeacherHistoryItem[]) {
-  return history.filter((item) => !item.participation.toLowerCase().includes('asesor')).length
-}
+import { useTeacherDirectory } from './api/use-teachers-page'
 
 export function TeachersPage() {
   const { records, syncStatus } = useDossiers()
   const isDemo = syncStatus === 'local'
   const [query, setQuery] = useState('')
-  const { teachers, loading, error, reload } = useTeachersCatalog(!isDemo)
+  const { teachers, loading, error, reload } = useTeacherDirectory(!isDemo)
 
   const allTeachers = isDemo
-    ? mockTeachers
-    : teachers.map((t) => ({ ...t, name: t.fullName, id: String(t.id) }))
+    ? mockTeachers.map((teacher) => {
+      const history = teacherHistory(records, teacher.id)
+      const advisorCount = history.filter((item) => item.role === 'Asesor').length
+      return { ...teacher, advisorCount, juryCount: history.length - advisorCount }
+    })
+    : teachers.map((teacher) => ({ ...teacher, name: teacher.fullName, id: String(teacher.id), school: '' }))
 
   const filteredTeachers = allTeachers.filter((teacher) => {
     const searchTerm = normalizeSearch(query)
@@ -83,7 +78,6 @@ export function TeachersPage() {
         filteredTeachers.length > 0 ? (
           <ul className="grid gap-5 md:grid-cols-2">
             {filteredTeachers.map((teacher) => {
-              const history = isDemo ? teacherHistory(records, String(teacher.id)) : []
               return (
                 <li key={teacher.id}>
                   <Card className="h-full p-5 sm:p-6">
@@ -94,17 +88,17 @@ export function TeachersPage() {
                       <div className="min-w-0">
                         <p className="text-xs text-muted">{teacher.id}</p>
                         <h2 className="mt-1 text-lg font-semibold">{teacher.name}</h2>
-                        <p className="mt-1 text-sm text-muted">{isDemo ? (teacher as typeof mockTeachers[0]).school : ''}</p>
+                        {teacher.school && <p className="mt-1 text-sm text-muted">{teacher.school}</p>}
                       </div>
                     </div>
                     <dl className="my-5 grid grid-cols-2 gap-4 rounded-lg bg-canvas p-4">
                       <div>
                         <dt className="text-xs text-muted">Asesorías</dt>
-                        <dd className="mt-1 text-xl font-semibold">{countAsesorias(history)}</dd>
+                        <dd className="mt-1 text-xl font-semibold">{teacher.advisorCount ?? '—'}</dd>
                       </div>
                       <div>
                         <dt className="text-xs text-muted">Como jurado</dt>
-                        <dd className="mt-1 text-xl font-semibold">{countJurado(history)}</dd>
+                        <dd className="mt-1 text-xl font-semibold">{teacher.juryCount ?? '—'}</dd>
                       </div>
                     </dl>
                     <Link

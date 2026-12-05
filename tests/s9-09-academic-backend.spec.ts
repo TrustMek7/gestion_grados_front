@@ -837,3 +837,17 @@ test('sorteo existente sin docentes no permite guardar y no realiza PUT', async 
   await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeDisabled()
   expect(state.academicCalls).toHaveLength(0)
 })
+
+test('un sorteo nuevo sin docentes queda sin guardar y avisa que falta la selección', async ({ page }) => {
+  const state = createState()
+  state.detail.draws = []
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  const save = page.getByRole('button', { name: 'Guardar sorteos', exact: true })
+  await expect(save).toBeDisabled()
+  await page.getByLabel('Fecha del nuevo sorteo').fill('2026-04-01')
+  await expect(page.getByRole('alert')).toContainText('al menos un docente seleccionado')
+  await expect(save).toBeDisabled()
+  await expect(page.getByText('Sorteos actualizados correctamente.', { exact: true })).toHaveCount(0)
+  expect(state.academicCalls).toHaveLength(0)
+})

@@ -12,13 +12,49 @@ export function ReportTabs({ type }: { type: ReportType }) {
 }
 
 export function ReportResults({ report, page, onPage, distribution }: { report: ReportData; page: number; onPage: (page: number) => void; distribution?: ReactNode }) {
-  const pages = Math.max(1, Math.ceil(report.table.rows.length / 8))
+  const { table, stats } = report
+  const pages = Math.max(1, Math.ceil(table.rows.length / 8))
   const currentPage = Math.min(page, pages)
+  const visibleRows = table.rows.slice((currentPage - 1) * 8, currentPage * 8)
+  const groups = new Map<string, typeof visibleRows>()
+  for (const row of visibleRows) {
+    const label = table.groupBySchoolAndYear ? `${row[0] || 'Sin escuela'} · ${row[1] || 'Sin año'}` : ''
+    const group = groups.get(label)
+    if (group) group.push(row)
+    else groups.set(label, [row])
+  }
+
   return <>
-    <dl aria-label="Indicadores del reporte" className="grid gap-5 sm:grid-cols-3">{report.stats.map(([label, value]) => <Card key={label} className="border-t-4 border-t-brand p-5"><dt className="text-sm text-muted">{label}</dt><dd className="mt-3 text-3xl font-semibold">{value}</dd></Card>)}</dl>
+    <dl aria-label="Indicadores del reporte" className="grid gap-5 sm:grid-cols-3">{stats.map(([label, value]) => <Card key={label} className="border-t-4 border-t-brand p-5"><dt className="text-sm text-muted">{label}</dt><dd className="mt-3 text-3xl font-semibold">{value}</dd></Card>)}</dl>
     {distribution}
-    <Card className="min-w-0 overflow-hidden"><div className="p-5"><h2 id="report-title" className="text-lg font-semibold">{report.table.title}</h2><p className="mt-2 text-xs text-muted">{report.table.rows.length} filas · La descarga incluye todas las páginas.</p></div>
-      {report.table.rows.length ? <div role="region" aria-labelledby="report-title" tabIndex={0} className="overflow-x-auto"><table className="w-full min-w-200 text-left text-sm"><caption className="sr-only">{report.table.title}</caption><thead className="border-y border-outline bg-brand-soft/30 text-xs text-muted"><tr>{report.table.columns.map((column) => <th key={column} scope="col" className="px-5 py-3 font-medium">{column}</th>)}</tr></thead><tbody className="divide-y divide-outline">{report.table.rows.slice((currentPage - 1) * 8, currentPage * 8).map((row, index) => <tr key={index} className="align-top hover:bg-canvas">{row.map((cell, column) => <td key={column} className="max-w-80 px-5 py-4 break-words">{report.table.columns[column] === 'Expediente' && cell !== '' ? <Link className="font-medium text-brand hover:underline" to={`/expedientes/${encodeURIComponent(String(cell))}`}>{cell}</Link> : cell}</td>)}</tr>)}</tbody></table></div> : <EmptyState icon={ChartNoAxesCombined} title="Sin datos para este reporte" description="Prueba otros filtros o registra la información correspondiente en los expedientes." />}
+    <Card className="min-w-0 overflow-hidden">
+      <div className="p-5"><h2 id="report-title" className="text-lg font-semibold">{table.title}</h2><p className="mt-2 text-xs text-muted">{table.rows.length} filas · La descarga incluye todas las páginas.</p></div>
+      {table.rows.length ? (
+        <div role="region" aria-labelledby="report-title" tabIndex={0} className="overflow-x-auto">
+          <table className="w-full min-w-200 text-left text-sm">
+            <caption className="sr-only">{table.title}</caption>
+            <thead className="border-y border-outline bg-brand-soft/30 text-xs text-muted">
+              <tr>{table.columns.map((column) => <th key={column} scope="col" className="px-5 py-3 font-medium">{column}</th>)}</tr>
+            </thead>
+            {[...groups].map(([label, rows]) => (
+              <tbody key={label} className="divide-y divide-outline">
+                {label && <tr><th scope="rowgroup" colSpan={table.columns.length} className="border-y border-outline bg-canvas px-5 py-3 font-semibold">{label}</th></tr>}
+                {rows.map((row, index) => (
+                  <tr key={index} className="align-top hover:bg-canvas">
+                    {row.map((cell, column) => (
+                      <td key={column} className="max-w-80 px-5 py-4 break-words">
+                        {table.columns[column] === 'Expediente' && cell !== ''
+                          ? <Link className="font-medium text-brand hover:underline" to={`/expedientes/${encodeURIComponent(String(cell))}`}>{cell}</Link>
+                          : cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      ) : <EmptyState icon={ChartNoAxesCombined} title="Sin datos para este reporte" description="Prueba otros filtros o registra la información correspondiente en los expedientes." />}
       <nav aria-label="Páginas del reporte" className="flex flex-wrap items-center justify-between gap-3 border-t border-outline p-5"><p className="text-xs text-muted">Página {currentPage} de {pages}</p><div className="flex gap-2"><Button variant="secondary" disabled={currentPage === 1} onClick={() => onPage(currentPage - 1)}>Anterior</Button><Button variant="secondary" disabled={currentPage === pages} onClick={() => onPage(currentPage + 1)}>Siguiente</Button></div></nav>
     </Card>
   </>

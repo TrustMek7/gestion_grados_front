@@ -79,6 +79,7 @@ export interface ExpedientSummary {
   graduateId: number
   graduateName: string
   documentNumber: string | null
+  studentCode?: string | null
   schoolId: number | null
   schoolName: string | null
   academicProgram: string | null
