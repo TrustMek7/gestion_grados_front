@@ -17,8 +17,22 @@ export function yearLabel(type: ReportType) {
 
 export interface ReportFilters { year: string; school: string; modality: string; teacher: string }
 export const emptyReportFilters: ReportFilters = { year: '', school: '', modality: '', teacher: '' }
-export interface ReportTable { title: string; columns: string[]; rows: (string | number)[][] }
+export interface ReportTable {
+  title: string
+  columns: string[]
+  rows: (string | number)[][]
+  groupBySchoolAndYear?: true
+}
 export interface ReportData { table: ReportTable; stats: [string, number][]; note: string }
+
+export function groupDefendedWorks(table: ReportTable): ReportTable {
+  return {
+    ...table,
+    groupBySchoolAndYear: true,
+    rows: [...table.rows].sort((a, b) =>
+      String(a[0]).localeCompare(String(b[0]), 'es') || Number(b[1]) - Number(a[1])),
+  }
+}
 
 export function buildReport(records: Dossier[], type: ReportType, filters: ReportFilters, cutoff: string): ReportData {
   const schoolRecords = records.filter((record) => !filters.school || record.school === filters.school)
@@ -49,7 +63,7 @@ export function buildReport(records: Dossier[], type: ReportType, filters: Repor
     return {
       note: `Agrupados por escuela y año de sustentación. Incluye resultados Aprobado y Desaprobado hasta el corte mock ${cutoff}; excluye Pendiente.`,
       stats: [['Trabajos sustentados', works.length], ['Tesis', works.filter((record) => record.modality === 'Tesis').length], ['Artículos', works.filter((record) => record.modality !== 'Tesis').length]],
-      table: { title: reportTypes.trabajos, columns: ['Escuela', 'Año de sustentación', 'Expediente', 'Graduando', 'Título del trabajo', 'Modalidad', 'Fecha de sustentación', 'Resultado'], rows: works.map((record) => [record.school, record.defenseAt!.slice(0, 4), record.id, record.graduate, record.research, record.modality, record.defenseAt!, defenseResult(record)]) },
+      table: groupDefendedWorks({ title: reportTypes.trabajos, columns: ['Escuela', 'Año de sustentación', 'Expediente', 'Graduando', 'Título del trabajo', 'Modalidad', 'Fecha de sustentación', 'Resultado'], rows: works.map((record) => [record.school, record.defenseAt!.slice(0, 4), record.id, record.graduate, record.research, record.modality, record.defenseAt!, defenseResult(record)]) }),
     }
   }
   const cohort = matching.filter((record) => inYear(record.openedAt))

@@ -103,6 +103,7 @@ test('errores del servidor no muestran datos demo y permiten reintentar', async 
   await page.route('**/api/v1/reports/**', (route) => route.fulfill({ json: { title: 'Trabajos sustentados', columns: ['Escuela', 'Año', 'Expediente', 'Graduando', 'Trabajo', 'Modalidad', 'Fecha', 'Resultado'], rows: [['Escuela QA', 2025, 'QA-1', 'Ana', 'Tesis A', 'Tesis', '2025-06-01', 'Aprobado']] } }))
   await page.getByRole('button', { name: 'Reintentar reporte' }).click()
   await expect(page.getByLabel('Indicadores del reporte').locator('dd')).toHaveText(['1', '1', '0'])
+  await expect(page.getByRole('rowheader', { name: 'Escuela QA · 2025' })).toBeVisible()
   await page.route('**/api/v1/reports/**', (route) => route.fulfill({ json: { title: 'x', columns: ['A'], rows: [['1', '2']] } }))
   await page.getByRole('button', { name: 'Actualizar reporte' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'reporte incompleto o inconsistente' })).toBeVisible()

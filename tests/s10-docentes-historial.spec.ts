@@ -48,13 +48,15 @@ async function installBackend(page: Page) {
       return;
     }
 
-    if (path === '/api/v1/teachers' && method === 'GET') {
-      await route.fulfill({ json: mockTeachers });
+    if (path === '/api/v1/teachers/directory' && method === 'GET') {
+      await route.fulfill({ json: mockTeachers.map((teacher) => ({
+        ...teacher, advisorCount: teacher.id === 1 ? 1 : 0, juryCount: teacher.id === 2 ? 1 : 0,
+      })) });
       return;
     }
 
-    if (path === '/api/v1/catalogs/teachers' && method === 'GET') {
-      await route.fulfill({ json: mockTeachers.map((t) => ({ id: t.id, fullName: t.fullName, email: t.email, documentNumber: t.documentNumber })) });
+    if (path === '/api/v1/teachers' && method === 'GET') {
+      await route.fulfill({ json: mockTeachers });
       return;
     }
 
@@ -104,6 +106,7 @@ test.describe('Docentes e historial (R3)', () => {
     await page.getByLabel('Buscar docente').fill('elena');
     await expect(page.getByRole('heading', { name: 'Elena Vargas' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('1 docentes encontrados');
+    await expect(page.getByRole('listitem').filter({ hasText: 'Elena Vargas' }).locator('dd')).toHaveText(['1', '0']);
 
     await page.getByLabel('Buscar docente').fill('');
     await expect(page.getByRole('status')).toHaveText('2 docentes encontrados');
@@ -111,8 +114,7 @@ test.describe('Docentes e historial (R3)', () => {
 
   test('catálogo vacío muestra estado vacío', async ({ page }) => {
     await installBackend(page);
-    await page.route('**/api/v1/catalogs/teachers', (route) => route.fulfill({ json: [] }));
-    await page.route('**/api/v1/teachers', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/v1/teachers/directory', (route) => route.fulfill({ json: [] }));
 
     await page.goto('/docentes');
     await expect(page.getByRole('status')).toHaveText('0 docentes encontrados');
@@ -173,10 +175,7 @@ test.describe('Docentes e historial (R3)', () => {
   test('error 500 con Reintentar', async ({ page }) => {
     await installBackend(page);
 
-    await page.route('**/api/v1/catalogs/teachers', (route) =>
-      route.fulfill({ status: 500, json: { status: 500, error: 'Server Error', message: 'Error interno del servidor' } })
-    );
-    await page.route('**/api/v1/teachers', (route) =>
+    await page.route('**/api/v1/teachers/directory', (route) =>
       route.fulfill({ status: 500, json: { status: 500, error: 'Server Error', message: 'Error interno del servidor' } })
     );
 
@@ -188,8 +187,7 @@ test.describe('Docentes e historial (R3)', () => {
   test('error de red sin éxito falso', async ({ page }) => {
     await installBackend(page);
 
-    await page.route('**/api/v1/catalogs/teachers', (route) => route.abort('failed'));
-    await page.route('**/api/v1/teachers', (route) => route.abort('failed'));
+    await page.route('**/api/v1/teachers/directory', (route) => route.abort('failed'));
 
     await page.goto('/docentes');
     await expect(page.getByRole('alert')).toBeVisible();

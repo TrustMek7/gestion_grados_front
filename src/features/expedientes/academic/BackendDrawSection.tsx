@@ -88,8 +88,9 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
   }
 
   function submit() {
+    if (!canManage || saving || teachersLoading || !hasChanges || missingDates > 0
+      || invalidDates || incompleteNewDraw || incompleteResolution || missingTeachers) return
     const nextDraws = requestWithNewDraw()
-    if (invalidDates || incompleteNewDraw || incompleteResolution || nextDraws.some((draw) => !draw.date)) return
     void save((latest) => {
       const request = withDraws(latest, nextDraws.map((draw) => ({
         ...draw,
@@ -119,6 +120,8 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
     || (newResolution === 'new-resolution' && !newResolutionNumber.trim())
   const missingTeachers = drafts.some((draft) => !draft.removed && draft.teacherIds.length === 0)
     || Boolean(newDate && newTeachers.length === 0)
+  const hasChanges = Boolean(newDate || newResolution || newTeachers.length)
+    || JSON.stringify(drafts) !== JSON.stringify(draftsFromDetail(detail))
 
   return (
     <div className="space-y-6">
@@ -126,7 +129,7 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
         <h2 className="text-lg font-semibold">Resultados de sorteos externos</h2>
         <p className="mt-2 text-sm text-muted">Registra resultados de sorteos realizados por la facultad. El sistema no sortea docentes ni modifica el jurado.</p>
         {!canManage && <p className="mt-2 text-xs text-muted">Solo lectura: se requiere el rol ADMIN_GT para editar.</p>}
-        <div className="mt-4"><AcademicFeedback error={error} success={success} fieldErrors={fieldErrors} /></div>
+        <div className="mt-4"><AcademicFeedback error={error} success={hasChanges ? '' : success} fieldErrors={fieldErrors} /></div>
         {teachersError && <p role="alert" className="mt-3 text-sm text-danger">{teachersError} <Button variant="ghost" onClick={reload}>Reintentar</Button></p>}
         {drafts.length === 0 && <p className="mt-5 rounded-lg bg-canvas p-4 text-sm text-muted">No hay resultados de sorteos registrados.</p>}
         <div className="mt-5 space-y-5">
@@ -190,7 +193,7 @@ export function BackendDrawSection({ backendId, detail, canManage, onSaved }: Ba
             </fieldset>
           </div>
         )}
-        {canManage && <div className="mt-5 flex justify-end"><Button onClick={submit} disabled={saving || teachersLoading || missingDates > 0 || missingTeachers || invalidDates || incompleteNewDraw || incompleteResolution}>{saving ? 'Guardando…' : 'Guardar sorteos'}</Button></div>}
+        {canManage && <div className="mt-5 flex justify-end"><Button onClick={submit} disabled={saving || teachersLoading || !hasChanges || missingDates > 0 || missingTeachers || invalidDates || incompleteNewDraw || incompleteResolution}>{saving ? 'Guardando…' : 'Guardar sorteos'}</Button></div>}
         {invalidDates && <p role="alert" className="mt-3 text-sm text-warning">Las fechas de sorteo deben estar entre el inicio del expediente y hoy.</p>}
         {incompleteNewDraw && <p role="alert" className="mt-3 text-sm text-warning">Completa la fecha del nuevo sorteo o limpia su selección antes de guardar.</p>}
         {incompleteResolution && <p role="alert" className="mt-3 text-sm text-warning">Completa el número de cada resolución nueva antes de guardar.</p>}

@@ -48,9 +48,13 @@ export function DossiersPage() {
     dir: params.get('dir') === 'asc' ? 'asc' : params.get('dir') === 'desc' ? 'desc' : defaultSort.dir,
   }
   const years = dossierYears(records)
-  const results = filterDossiers(records, filters, sort)
+  const results = syncStatus === 'loading'
+    ? []
+    : filterDossiers(records, syncStatus === 'local' ? filters : { ...filters, query: '' }, sort)
   const view = paginate(results, Number(params.get('pagina')) || 1, pageSize)
   const listSearch = params.toString() ? `?${params.toString()}` : ''
+  const emptyServer = syncStatus === 'synced' && !records.length
+    && !Object.values(filters).some((value) => value.trim())
 
   function update(changes: Record<string, string>, keepPage = false) {
     setParams((current) => {
@@ -130,9 +134,9 @@ export function DossiersPage() {
             <td className="whitespace-nowrap px-5 py-4 text-xs text-muted">{formatDate(record.updatedAt)}<span className="mt-1 block max-w-40 truncate" title={record.updatedBy}>{record.updatedBy}</span></td>
             <td className="px-5 py-4"><Link to={`/expedientes/${encodeURIComponent(record.id)}`} state={{ listSearch }} aria-label={`Ver expediente ${record.id}`} className="inline-flex size-11 items-center justify-center rounded-lg text-brand hover:bg-brand-soft"><Eye size={18} aria-hidden="true" /></Link></td>
           </tr>)}
-        </tbody></table></div> : <div className="border-y border-outline bg-canvas px-6 py-12 text-center"><h3 className="font-semibold">{syncStatus === 'synced' && !records.length ? 'No hay expedientes registrados en el servidor' : 'No se encontraron expedientes'}</h3><p className="mt-2 text-sm text-muted">{syncStatus === 'synced' && !records.length ? 'El servidor no devolvió expedientes para esta consulta.' : 'Cambia la búsqueda o limpia los filtros.'}</p></div>}
+        </tbody></table></div> : syncStatus !== 'loading' && <div className="border-y border-outline bg-canvas px-6 py-12 text-center"><h3 className="font-semibold">{emptyServer ? 'No hay expedientes registrados en el servidor' : 'No se encontraron expedientes'}</h3><p className="mt-2 text-sm text-muted">{emptyServer ? 'El servidor no devolvió expedientes para esta consulta.' : 'Cambia la búsqueda o limpia los filtros.'}</p></div>}
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <p role="status" className="text-xs text-muted">{results.length ? `${view.from}–${view.to} de ${results.length} registros` : '0 registros'}</p>
+          <p role="status" className="text-xs text-muted">{syncStatus === 'loading' ? '' : results.length ? `${view.from}–${view.to} de ${results.length} registros` : '0 registros'}</p>
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-xs text-muted">Filas por página<select value={pageSize} onChange={(event) => update({ filas: Number(event.target.value) === pageSizes[0] ? '' : event.target.value })} className="min-h-11 rounded-lg border border-outline bg-canvas px-2 text-sm text-ink">{pageSizes.map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
             <nav aria-label="Páginas de expedientes" className="flex items-center gap-3">

@@ -146,6 +146,17 @@ test('el listado envía a /search solo filtros activos y no manda parámetros va
   })
 })
 
+test('conserva coincidencias del servidor por asesor y resolución ausentes en el resumen', async ({ page }) => {
+  const requests = await openBackend(page, { search: { body: [summary({})] } })
+  const input = page.getByRole('searchbox', { name: 'Buscar expediente' })
+  for (const term of ['Lucía Salazar', 'RES-2026-004']) {
+    await input.fill(term)
+    await expect.poll(() => requests.some((request) =>
+      new URL(request.url).searchParams.get('search') === term)).toBe(true)
+    await expect(page.getByRole('link', { name: 'EXP-2026-001', exact: true })).toBeVisible()
+  }
+})
+
 test('muestra expedientes con catálogos desconocidos usando los nombres del servidor o un valor neutro', async ({ page }) => {
   await openBackend(page, {
     search: {

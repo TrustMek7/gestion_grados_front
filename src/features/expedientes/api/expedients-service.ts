@@ -1,5 +1,6 @@
 import { api } from '../../../shared/api/config'
 import { ApiError, get, getWithHeaders, patch, post, put } from '../../../shared/api/http-client'
+import { normalizeSearch } from '../../dashboard/dashboard-model'
 import type { CompleteExpedientRequest, ExpedientDetail, ExpedientRequest, ExpedientResponse, ExpedientSummary } from './api-types'
 
 export interface ExpedientSearchParams {
@@ -32,6 +33,34 @@ export interface ExpedientListResult {
   skippedNumbers: string[]
 }
 
+function matchesSearch(detail: ExpedientDetail, params: ExpedientSearchParams | string): boolean {
+  const query = normalizeSearch(typeof params === 'string' ? params : params.search ?? '')
+  if (!query) return true
+  const { summary, advisor, jury, resolutions } = detail
+  return [
+    summary.number, summary.graduateName, summary.graduateFirstNames, summary.graduateLastNames,
+    summary.documentNumber, summary.studentCode, summary.schoolName, summary.academicProgram, summary.researchTitle,
+    advisor?.teacherName, ...jury.map((member) => member.teacherName),
+    ...resolutions.map((resolution) => resolution.number),
+  ].some((value) => value && normalizeSearch(value).includes(query))
+}
+
+type ExpedientReference = Pick<ExpedientResponse, 'id' | 'number'>
+type ExpedientReferencePage = { content: ExpedientReference[]; totalPages: number }
+
+async function listExpedientReferences(signal?: AbortSignal): Promise<ExpedientReference[]> {
+  const endpoint = api.expedients()
+  const first = await get<ExpedientReference[] | ExpedientReferencePage>(endpoint, signal)
+  if (Array.isArray(first)) return first
+
+  const references = [...first.content]
+  for (let page = 1; page < first.totalPages; page += 1) {
+    const next = await get<ExpedientReferencePage>(`${endpoint}?page=${page}`, signal)
+    references.push(...next.content)
+  }
+  return references
+}
+
 async function mapWithConcurrency<T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length)
   let next = 0
@@ -55,15 +84,14 @@ export async function loadExpedientSummaries(
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 500) throw error
 
-    // PENDIENTE-BACK: M1 · /expedients/search sin texto responde 500.
-    const references = await get<ExpedientResponse[]>(api.expedients(), signal)
-    const details = await mapWithConcurrency<ExpedientResponse, {
-      summary?: ExpedientSummary
+    const references = await listExpedientReferences(signal)
+    const details = await mapWithConcurrency<ExpedientReference, {
+      detail?: ExpedientDetail
       number?: string
       error?: unknown
     }>(references, 5, async (reference) => {
       try {
-        return { summary: (await getExpedientDetail(reference.id, signal)).summary }
+        return { detail: await getExpedientDetail(reference.id, signal) }
       } catch (detailError) {
         if (signal?.aborted) throw detailError
         return { number: reference.number, error: detailError }
@@ -72,20 +100,17 @@ export async function loadExpedientSummaries(
     const summaries: ExpedientSummary[] = []
     const skippedNumbers: string[] = []
     let firstError: unknown = null
-    for (const detail of details) {
-      if (detail.summary) summaries.push(detail.summary)
-      else {
-        if (!firstError) firstError = detail.error
-        if (detail.number) skippedNumbers.push(detail.number)
+    for (const result of details) {
+      if (result.detail) {
+        if (matchesSearch(result.detail, params)) summaries.push(result.detail.summary)
+      } else {
+        if (!firstError) firstError = result.error
+        if (result.number) skippedNumbers.push(result.number)
       }
     }
-    if (!summaries.length && references.length) throw firstError
+    if (references.length && skippedNumbers.length === references.length && firstError) throw firstError
     return { summaries, skippedNumbers }
   }
-}
-
-export function getExpedientById(id: number, signal?: AbortSignal): Promise<ExpedientResponse> {
-  return get<ExpedientResponse>(api.expedient(id), signal)
 }
 
 export function getExpedientDetail(id: number, signal?: AbortSignal): Promise<ExpedientDetail> {

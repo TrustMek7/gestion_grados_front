@@ -1,4 +1,5 @@
 import { normalizeSearch } from '../dashboard/dashboard-model'
+import { groupDefendedWorks } from './report-model'
 import type { ReportData, ReportType } from './report-model'
 import type { ReportCell, ReportResponse } from './api/report-types'
 
@@ -71,9 +72,9 @@ export function buildServerReport(response: ReportResponse, type: ReportType, cu
     const modality = column(response, 'Modalidad')
     const theses = response.rows.filter((row) => normalizeSearch(modality(row)).includes('tesis')).length
     return {
-      note: `Año de sustentación; escuela del expediente. Incluye sustentaciones hasta la fecha actual (${cutoff}, America/Lima) con resultado registrado distinto de Pendiente.`,
+      note: `Trabajos agrupados por escuela y año de sustentación. Incluye sustentaciones hasta ${cutoff} en Lima con un resultado registrado distinto de Pendiente.`,
       stats: [['Trabajos sustentados', rows.length], ['Tesis', theses], ['Otras modalidades', rows.length - theses]],
-      table,
+      table: groupDefendedWorks(table),
       distributions: [],
     }
   }

@@ -6,11 +6,9 @@ export interface TeacherResponse {
   email: string
 }
 
-export interface CatalogTeacherResponse {
-  id: number
-  fullName: string
-  email: string
-  documentNumber: string
+export interface TeacherDirectoryItem extends TeacherResponse {
+  advisorCount?: number
+  juryCount?: number
 }
 
 /** Contrato exacto de /teachers/{id}/history */
@@ -36,18 +34,6 @@ export function isTeacherResponse(value: unknown): value is TeacherResponse {
     typeof teacher.documentNumber === 'string' &&
     typeof teacher.fullName === 'string' &&
     typeof teacher.email === 'string'
-  )
-}
-
-export function isCatalogTeacherResponse(value: unknown): value is CatalogTeacherResponse {
-  if (typeof value !== 'object' || value === null) return false
-  const teacher = value as Record<string, unknown>
-  return (
-    Number.isSafeInteger(teacher.id) &&
-    (teacher.id as number) > 0 &&
-    typeof teacher.fullName === 'string' &&
-    typeof teacher.email === 'string' &&
-    typeof teacher.documentNumber === 'string'
   )
 }
 

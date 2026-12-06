@@ -181,7 +181,31 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
       return
     }
     if (path === `/api/v1/expedients/${expedient.id}` && method === 'GET') {
-      await route.fulfill({ json: expedient })
+      await route.fulfill({ status: 404, json: { message: 'Expedient number not found' } })
+      return
+    }
+    if (path === `/api/v1/expedients/${expedient.id}/detail` && method === 'GET') {
+      const graduate = nextGraduate?.id === expedient.graduateId ? nextGraduate : firstGraduate
+      const work = researchWorks.find((item) => item.expedientId === expedient.id)
+      await route.fulfill({ json: {
+        summary: {
+          ...expedient,
+          graduateName: `${graduate.firstNames} ${graduate.lastNames}`,
+          graduateFirstNames: graduate.firstNames,
+          graduateLastNames: graduate.lastNames,
+          documentNumber: graduate.documentNumber,
+          schoolId: graduate.schoolId,
+          schoolName: schools.find((item) => item.id === graduate.schoolId)?.name ?? null,
+          academicProgram: graduate.academicProgram,
+          modalityName: modalities.find((item) => item.id === expedient.modalityId)?.name ?? null,
+          statusName: statuses.find((item) => item.id === expedient.statusId)?.name ?? null,
+          researchTitle: work?.title ?? null,
+          researchWorkId: work?.id ?? null,
+          researchWorkType: work?.workType ?? null,
+          defenseDate: null, defenseResult: null, updatedAt: null, updatedByName: null,
+        },
+        resolutions: [], advisor: null, jury: [], draws: [], defense: null,
+      } })
       return
     }
     if (path === `/api/v1/expedients/${expedient.id}` && method === 'PUT') {
@@ -494,6 +518,8 @@ test('edición usa PUT /complete con datos base, graduando y trabajo sin datos d
 
   await expect(page.getByRole('heading', { name: 'Editar expediente TEST-001' })).toBeVisible()
   await expect(page.getByLabel('Nombres')).toHaveValue('María Elena')
+  expect(api.calls.some((call) => call.method === 'GET' && call.path === '/api/v1/expedients/1/detail')).toBe(true)
+  expect(api.calls.some((call) => call.method === 'GET' && call.path === '/api/v1/expedients/1')).toBe(false)
   await page.getByLabel('Número de expediente').fill('TEST-001-ACTUALIZADO')
   await page.getByLabel('Título de tesis o artículo *').fill('Título actualizado')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()

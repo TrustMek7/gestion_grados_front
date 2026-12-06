@@ -31,8 +31,8 @@ function catalogErrorMessage(error: unknown) {
   return 'No se pudieron cargar los catálogos.'
 }
 
-async function fetchBackendDossiers(params: Parameters<typeof loadExpedientSummaries>[0]) {
-  const result = await loadExpedientSummaries(params)
+async function fetchBackendDossiers(params: Parameters<typeof loadExpedientSummaries>[0], signal: AbortSignal) {
+  const result = await loadExpedientSummaries(params, signal)
   return { dossiers: summariesToDossiers(result.summaries), skippedNumbers: result.skippedNumbers }
 }
 
@@ -44,7 +44,7 @@ export function DossierProvider({ children }: { children: ReactNode }) {
   // Solo se consulta con sesión real y un token; las sesiones de demostración se quedan con datos locales.
   const canSync = isBackendSyncEnabled() && auth.status === 'authenticated' && !auth.isDemo && getStoredToken() !== null
   const [fetchStatus, setSyncStatus] = useState<SyncStatus>('loading')
-  const syncStatus: SyncStatus = canSync ? fetchStatus : 'local'
+  const [settledQuery, setSettledQuery] = useState('')
   const [syncSkippedNumbers, setSyncSkippedNumbers] = useState<string[]>([])
   const [attempt, setAttempt] = useState(0)
   const [catalogs, setCatalogs] = useState<DossierCatalogs>(emptyCatalogs)
@@ -72,27 +72,31 @@ export function DossierProvider({ children }: { children: ReactNode }) {
       ...(year && /^\d{4}$/.test(year) ? { year: Number(year) } : {}),
     }
   }, [location.search, catalogs.schools, catalogs.modalities, catalogs.statuses])
+  const queryKey = JSON.stringify([attempt, backendFilters])
+  const syncStatus: SyncStatus = canSync ? settledQuery === queryKey ? fetchStatus : 'loading' : 'local'
 
   useEffect(() => {
     if (!canSync) return
-    let active = true
-    fetchBackendDossiers(backendFilters)
+    const controller = new AbortController()
+    fetchBackendDossiers(backendFilters, controller.signal)
       .then(({ dossiers, skippedNumbers }) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         setSyncSkippedNumbers(skippedNumbers)
         setRecords(dossiers)
         setSyncError('')
         setSyncStatus('synced')
+        setSettledQuery(queryKey)
       })
       .catch((cause: unknown) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         setRecords([])
         setSyncSkippedNumbers([])
         setSyncError(syncErrorMessage(cause))
         setSyncStatus('offline')
+        setSettledQuery(queryKey)
       })
-    return () => { active = false }
-  }, [attempt, canSync, backendFilters])
+    return () => controller.abort()
+  }, [canSync, backendFilters, queryKey])
 
   useEffect(() => {
     if (!canSync) return
