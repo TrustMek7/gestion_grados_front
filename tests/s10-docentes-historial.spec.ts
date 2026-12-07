@@ -96,6 +96,14 @@ async function installBackend(page: Page) {
 }
 
 test.describe('Docentes e historial (R3)', () => {
+  test('un docente sin participaciones muestra el estado vacío sin alterar datos existentes', async ({ page }) => {
+    await installBackend(page);
+    await page.route('**/api/v1/teachers/1/history', (route) => route.fulfill({ json: [] }));
+    await page.goto('/docentes/1');
+    await expect(page.getByRole('heading', { name: 'Elena Vargas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sin participaciones registradas' })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('0 participaciones');
+  });
   test('listado real de docentes y búsqueda', async ({ page }) => {
     await installBackend(page);
 

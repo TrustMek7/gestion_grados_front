@@ -127,7 +127,7 @@ export function createExpedient(
   body: ExpedientRequest,
   signal?: AbortSignal
 ): Promise<ExpedientResponse> {
-  return post<ExpedientResponse, ExpedientRequest>(api.expedients(), body, signal)
+  return post<ExpedientResponse, ExpedientRequest>(`${api.expedients()}/legacy`, body, signal)
 }
 
 export function createCompleteExpedient(

@@ -48,6 +48,9 @@ const initialExpedient: Expedient = {
 }
 
 interface MockOptions {
+  statusName?: string
+  defenseDate?: string | null
+  defenseResult?: string | null
   catalogsDown?: boolean
   catalogDelayMs?: number
   expedientCreateFailures?: number
@@ -92,6 +95,17 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
     const multipart = (request.headers()['content-type'] ?? '').startsWith('multipart/')
     const body = method === 'GET' || multipart ? undefined : request.postDataJSON()
     calls.push({ method, path, ...(body === undefined ? {} : { body }) })
+
+    if (path === '/api/v1/expedients' && method === 'POST') {
+      await route.fulfill({ status: 400, json: {
+        status: 400, message: 'La solicitud contiene datos inválidos', validationErrors: { graduate: 'must not be null' },
+      } })
+      return
+    }
+    if (path === '/api/v1/expedients/search') {
+      await route.fulfill({ json: [{ id: expedient.id, number: expedient.number }] })
+      return
+    }
 
     if (path === '/api/v1/catalogs/schools' || path === '/api/v1/catalogs/degree-modalities' || path === '/api/v1/catalogs/expedient-statuses') {
       if (path.endsWith('/schools') && options.catalogDelayMs) {
@@ -162,7 +176,7 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
       await route.fulfill({ json: nextGraduate })
       return
     }
-    if (path === '/api/v1/expedients' && method === 'POST') {
+    if (path === '/api/v1/expedients/legacy' && method === 'POST') {
       if (options.abortExpedientCreate) {
         await route.abort('failed')
         return
@@ -198,11 +212,11 @@ async function installApiMock(page: Page, options: MockOptions = {}): Promise<Ap
           schoolName: schools.find((item) => item.id === graduate.schoolId)?.name ?? null,
           academicProgram: graduate.academicProgram,
           modalityName: modalities.find((item) => item.id === expedient.modalityId)?.name ?? null,
-          statusName: statuses.find((item) => item.id === expedient.statusId)?.name ?? null,
+          statusName: options.statusName ?? statuses.find((item) => item.id === expedient.statusId)?.name ?? null,
           researchTitle: work?.title ?? null,
           researchWorkId: work?.id ?? null,
           researchWorkType: work?.workType ?? null,
-          defenseDate: null, defenseResult: null, updatedAt: null, updatedByName: null,
+          defenseDate: options.defenseDate ?? null, defenseResult: options.defenseResult ?? null, updatedAt: null, updatedByName: null,
         },
         resolutions: [], advisor: null, jury: [], draws: [], defense: null,
       } })
@@ -306,10 +320,10 @@ test('alta con egresado existente crea expediente y título con los payloads esp
   await expect(page).toHaveURL(/\/expedientes\/101\/editar$/)
   await expect(page.getByRole('status')).toContainText('API-EXISTENTE-001')
   await expect.poll(() => api.calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
-    '/api/v1/expedients',
+    '/api/v1/expedients/legacy',
     '/api/v1/research-works',
   ])
-  expect(api.calls.find((call) => call.path === '/api/v1/expedients' && call.method === 'POST')?.body).toEqual({
+  expect(api.calls.find((call) => call.path === '/api/v1/expedients/legacy' && call.method === 'POST')?.body).toEqual({
     number: 'API-EXISTENTE-001',
     startDate: '2026-09-01',
     graduateId: 1,
@@ -338,7 +352,7 @@ test('alta registra la resolución con su número y sube su PDF', async ({ page 
   await expect(page.getByRole('status').filter({ hasText: 'API-RES-001' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
   expect(api.calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
-    '/api/v1/expedients',
+    '/api/v1/expedients/legacy',
     '/api/v1/resolutions',
     '/api/v1/resolutions/300/document',
   ])
@@ -438,6 +452,89 @@ test('muestra el conflicto 409 junto al número del expediente', async ({ page }
   await page.getByLabel('Egresado *').selectOption('1')
   await page.getByRole('button', { name: 'Crear expediente' }).click()
 
+  await expect(page.getByLabel('Número de expediente')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Ya existe un expediente con ese número.', { exact: true })).toBeVisible()
+})
+
+test('advierte un número duplicado antes de enviar y descarta respuestas de una búsqueda anterior', async ({ page }) => {
+  const api = await installApiMock(page, { researchWorks: [{ id: 9, expedientId: 1, workType: 'Tesis', title: 'Título original' }] })
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  let slowSearchStarted = false
+  await page.route('**/api/v1/expedients/search*', async (route) => {
+    const search = new URL(route.request().url()).searchParams.get('search')
+    if (search === 'ANTERIOR') { slowSearchStarted = true; await gate }
+    await route.fulfill({ json: [{ id: 2, number: search === 'ANTERIOR' ? 'ANTERIOR' : 'OTRO-001' }] })
+  })
+  await page.goto('/expedientes/1/editar')
+  const number = page.getByLabel('Número de expediente')
+  await number.fill('ANTERIOR')
+  await expect.poll(() => slowSearchStarted).toBe(true)
+  await number.fill('  otro-001  ')
+  await expect(number).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Ya existe un expediente con ese número.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  await number.fill('LIBRE-001')
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
+  release()
+  await expect(number).toHaveAttribute('aria-invalid', 'false')
+  expect(api.calls.filter((call) => call.method === 'PUT')).toHaveLength(0)
+})
+
+test('un número de creación duplicado queda bloqueado sin enviar el formulario', async ({ page }) => {
+  const api = await installApiMock(page)
+  await openNewExpedient(page)
+  await fillExpedientBasics(page, 'test-001')
+  await page.getByLabel('Egresado *').selectOption('1')
+  await expect(page.getByText('Ya existe un expediente con ese número.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Crear expediente' })).toBeDisabled()
+  expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
+})
+
+test('Cancelar descarta la edición del graduando y conserva los datos al reabrir', async ({ page }) => {
+  const api = await installApiMock(page, { researchWorks: [{ id: 9, expedientId: 1, workType: 'Tesis', title: 'Título original' }] })
+  await page.goto('/expedientes/1/editar')
+  await page.getByLabel('Nombres', { exact: false }).fill('Cambio sin guardar')
+  await page.getByRole('link', { name: 'Cancelar', exact: true }).click()
+  await expect(page).toHaveURL(/\/expedientes$/)
+  await page.goto('/expedientes/1/editar')
+  await expect(page.getByLabel('Nombres', { exact: false })).toHaveValue(firstGraduate.firstNames)
+  expect(api.calls.some((call) => call.method === 'PUT')).toBe(false)
+})
+
+for (const scenario of [
+  { name: 'completado', statusName: 'Completado', defenseDate: null, defenseResult: null, locked: true },
+  { name: 'sustentado', statusName: 'En trámite', defenseDate: '2026-06-01', defenseResult: 'Aprobado', locked: true },
+  { name: 'sustentación pendiente', statusName: 'En trámite', defenseDate: '2026-06-01', defenseResult: 'Pendiente', locked: false },
+]) {
+  test(`modalidad en expediente ${scenario.name}: permite editar los demás datos`, async ({ page }) => {
+    const api = await installApiMock(page, {
+      ...scenario,
+      researchWorks: [{ id: 9, expedientId: 1, workType: 'Tesis', title: 'Título original' }],
+    })
+    await page.goto('/expedientes/1/editar')
+    const modality = page.getByLabel('Modalidad *')
+    if (scenario.locked) {
+      await expect(modality).toBeDisabled()
+      await expect(page.getByText('La modalidad no puede cambiarse', { exact: false })).toBeVisible()
+    } else await expect(modality).toBeEnabled()
+    await expect(page.getByLabel('Nombres', { exact: false })).toBeEnabled()
+    await page.getByLabel('Título de tesis o artículo *').fill('Título corregido')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(page.getByRole('status')).toContainText('Cambios guardados correctamente.')
+    expect(api.calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ modalityId: 1, research: { title: 'Título corregido' } })
+  })
+}
+
+test('el mensaje real de conflicto del backend se asocia al número en edición', async ({ page }) => {
+  await installApiMock(page, {
+    researchWorks: [{ id: 9, expedientId: 1, workType: 'Tesis', title: 'Título original' }],
+    completeUpdateStatus: 409,
+    completeUpdateError: { status: 409, message: 'El número de expediente ya está registrado', validationErrors: {} },
+  })
+  await page.goto('/expedientes/1/editar')
+  await page.getByLabel('Número de expediente').fill('OTRO-001')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(page.getByLabel('Número de expediente')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByText('Ya existe un expediente con ese número.', { exact: true })).toBeVisible()
 })

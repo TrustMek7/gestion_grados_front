@@ -13,6 +13,8 @@ import {
   mapFormToCompleteExpedientRequest,
 } from '../api/expedient-mappers'
 import { useCatalogs } from '../hooks/use-catalogs'
+import { useExpedientNumber } from '../hooks/use-expedient-number'
+import { isModalityLocked, modalityLockedMessage } from '../modality-policy'
 import { mapApiErrorToFormErrors, validateExpedientForm } from '../form-validation'
 import type { FormFieldErrors } from '../form-validation'
 import { ExpedientDataSection } from './ExpedientDataSection'
@@ -71,6 +73,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
     : '')
   const [submitting, setSubmitting] = useState(false)
   const catalogs = useCatalogs()
+  const numberCheck = useExpedientNumber(draft?.number ?? '', id, snapshot?.number)
 
   function retryLoad() {
     setLoading(true)
@@ -111,6 +114,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
   }, [isDirty])
 
   function update<K extends keyof ExpedientDraft>(key: K, value: ExpedientDraft[K]) {
+    if (key === 'modalityId' && snapshot && isModalityLocked(snapshot)) return
     setDraft((current) => current ? { ...current, [key]: value } : current)
     setErrors((current) => {
       const next = { ...current }
@@ -135,6 +139,11 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
       ...draft,
       existingResearchTitle: snapshot.researchTitle,
     })
+    if (numberCheck.duplicate) validationErrors.number = 'Ya existe un expediente con ese número.'
+    if (isModalityLocked(snapshot) && draft.modalityId !== String(snapshot.modalityId ?? '')) {
+      validationErrors.modalityId = modalityLockedMessage
+    }
+    if (numberCheck.checking) return
     setErrors(validationErrors)
     if (Object.keys(validationErrors).length > 0) {
       focusErrorSummary()
@@ -204,7 +213,9 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
       {creationNotice?.resolutionError && <p role="alert" className="rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm text-warning">{creationNotice.resolutionError}</p>}
 
       <form noValidate onSubmit={submit} className="space-y-5">
-        <ExpedientDataSection values={draft} errors={errors} update={update} disabled={catalogsLoading || submitting} modalities={catalogs.modalities} statuses={catalogs.statuses} />
+        <ExpedientDataSection values={draft} errors={{ ...errors, ...(numberCheck.duplicate ? { number: 'Ya existe un expediente con ese número.' } : {}) }} update={update} disabled={catalogsLoading || submitting} modalities={catalogs.modalities} statuses={catalogs.statuses} modalityLocked={isModalityLocked(snapshot)} />
+        {isModalityLocked(snapshot) && <p role="note" className="text-sm text-muted">{modalityLockedMessage} Puedes actualizar los demás datos.</p>}
+        {numberCheck.failed && <p className="text-sm text-warning">No se pudo comprobar el número. Se validará en el servidor al guardar.</p>}
         <GraduateSection values={draft} errors={errors} update={update} disabled={catalogsLoading || submitting} schools={catalogs.schools} graduates={[]} graduatesLoading={false} graduatesError={null} graduateQuery="" onGraduateQueryChange={() => undefined} onRetryGraduates={() => undefined} editMode />
         <Card className="overflow-hidden">
           <div className="border-b border-outline bg-brand-soft/30 px-5 py-4 sm:px-6">
@@ -219,7 +230,7 @@ export function ExpedientEditForm({ id, creationNotice }: { id: number; creation
         </Card>
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-4">
           <Link to="/expedientes" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:bg-brand-soft/40">Cancelar</Link>
-          <Button type="submit" disabled={submitting || catalogsLoading || !isDirty} aria-busy={submitting}><Save size={17} aria-hidden="true" />{submitting ? 'Guardando…' : 'Guardar cambios'}</Button>
+          <Button type="submit" disabled={submitting || catalogsLoading || !isDirty || numberCheck.checking || numberCheck.duplicate} aria-busy={submitting}><Save size={17} aria-hidden="true" />{submitting ? 'Guardando…' : 'Guardar cambios'}</Button>
         </div>
       </form>
     </div>

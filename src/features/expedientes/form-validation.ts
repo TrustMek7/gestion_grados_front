@@ -1,6 +1,7 @@
 import { today, validDate } from './dossier-model'
 import type { ExpedientFormValues, GraduateFormValues } from './api/expedient-mappers'
 import { ApiError } from '../../shared/api/http-client'
+import { modalityLockedMessage } from './modality-policy'
 
 export type ExpedientFormField =
   | 'number'
@@ -98,7 +99,7 @@ export function mapApiErrorToFormErrors(error: ApiError): ApiFormErrors {
   let summaryError: string | null = null
 
   if (error.status === 409) {
-    if (error.message.toLowerCase().includes('ya existe')) {
+    if (/número|numero|number/i.test(error.message) && /ya existe|ya está registrado|ya esta registrado/i.test(error.message)) {
       fieldErrors.number = 'Ya existe un expediente con ese número.'
     } else {
       summaryError = 'El recurso entra en conflicto con datos existentes. Revisa la información e intenta nuevamente.'
@@ -109,7 +110,8 @@ export function mapApiErrorToFormErrors(error: ApiError): ApiFormErrors {
   if (error.status === 400) {
     for (const key of Object.keys(error.validationErrors)) {
       const mapped = serverFieldMessages[key]
-      if (mapped) fieldErrors[mapped.field] = mapped.message
+      if (mapped) fieldErrors[mapped.field] = key === 'modalityId' && error.validationErrors[key] === modalityLockedMessage
+        ? modalityLockedMessage : mapped.message
       else summaryError = 'El servidor rechazó algunos datos. Revisa la información e intenta nuevamente.'
     }
     if (!Object.keys(fieldErrors).length && !summaryError) {

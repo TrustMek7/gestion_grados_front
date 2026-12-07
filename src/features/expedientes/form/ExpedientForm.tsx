@@ -18,6 +18,7 @@ import {
   mapFormToResearchWorkRequest,
 } from '../api/expedient-mappers'
 import { useCatalogs } from '../hooks/use-catalogs'
+import { useExpedientNumber } from '../hooks/use-expedient-number'
 import { mapApiErrorToFormErrors, validateExpedientForm } from '../form-validation'
 import type { FormFieldErrors } from '../form-validation'
 import { today } from '../dossier-model'
@@ -79,6 +80,7 @@ export function ExpedientForm() {
   const [resolution, setResolution] = useState<InitialResolution>(emptyInitialResolution)
   const [resolutionErrors, setResolutionErrors] = useState<InitialResolutionErrors>({})
   const catalogs = useCatalogs()
+  const numberCheck = useExpedientNumber(draft.number)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -166,6 +168,8 @@ export function ExpedientForm() {
     event.preventDefault()
     setServerError('')
     const validationErrors = validateExpedientForm({ ...draft, existingResearchTitle: null })
+    if (numberCheck.duplicate) validationErrors.number = 'Ya existe un expediente con ese número.'
+    if (numberCheck.checking) return
     const initialResolutionErrors = validateInitialResolution(resolution)
     setErrors(validationErrors)
     setResolutionErrors(initialResolutionErrors)
@@ -228,7 +232,7 @@ export function ExpedientForm() {
   const fieldErrorList = Object.entries(errors).map(([key, message]) => `${key}: ${message}`)
   const hasErrors = fieldErrorList.length > 0 || Boolean(serverError)
   const graduateBlocked = draft.graduateMode === 'existing' && (graduatesLoading || Boolean(graduatesError))
-  const submitDisabled = submitting || catalogs.loading || Boolean(catalogs.error) || graduateBlocked
+  const submitDisabled = submitting || catalogs.loading || Boolean(catalogs.error) || graduateBlocked || numberCheck.checking || numberCheck.duplicate
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -264,12 +268,13 @@ export function ExpedientForm() {
       <form noValidate onSubmit={submit} className="space-y-5">
         <ExpedientDataSection
           values={draft}
-          errors={errors}
+          errors={{ ...errors, ...(numberCheck.duplicate ? { number: 'Ya existe un expediente con ese número.' } : {}) }}
           update={update}
           disabled={catalogs.loading || Boolean(catalogs.error) || submitting}
           modalities={catalogs.modalities}
           statuses={catalogs.statuses}
         />
+        {numberCheck.failed && <p className="text-sm text-warning">No se pudo comprobar el número. Se validará en el servidor al guardar.</p>}
         <GraduateSection
           values={draft}
           errors={errors}

@@ -552,6 +552,28 @@ test('crea una resolución desde el detalle y actualiza la lista del expediente'
   })
 })
 
+test('seleccionar y deseleccionar docentes conserva la fecha y no duplica participantes', async ({ page }) => {
+  const state = createState()
+  await openExpedient(page, state, 'ADMIN_GT')
+  await page.getByRole('navigation', { name: 'Secciones del expediente' }).getByRole('link', { name: 'Sorteos externos', exact: true }).click()
+  const date = page.getByLabel('Fecha del nuevo sorteo')
+  await date.fill('2026-05-01')
+  const group = page.getByRole('group', { name: 'Docentes seleccionados en el nuevo sorteo' })
+  const teacher = group.getByLabel('Docente Cuatro')
+  await teacher.check()
+  await expect(date).toHaveValue('2026-05-01')
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeEnabled()
+  await teacher.uncheck()
+  await expect(date).toHaveValue('2026-05-01')
+  await expect(page.getByRole('button', { name: 'Guardar sorteos', exact: true })).toBeDisabled()
+  await teacher.check()
+  await group.getByLabel('Docente Uno').check()
+  await expect(date).toHaveValue('2026-05-01')
+  await page.getByRole('button', { name: 'Guardar sorteos', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Sorteos actualizados correctamente.')
+  expect(state.academicCalls[0]!.draws.at(-1)).toEqual({ id: null, date: '2026-05-01', resolutionClientId: null, teacherIds: [4, 1] })
+})
+
 test('guarda un sorteo nuevo usando PUT /academic y conserva los IDs y datos existentes', async ({ page }) => {
   const state = createState()
   await openExpedient(page, state, 'ADMIN_GT')

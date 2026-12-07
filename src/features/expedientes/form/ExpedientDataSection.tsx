@@ -10,6 +10,7 @@ import type { CommonFieldProps } from './form-types'
 interface ExpedientDataSectionProps extends CommonFieldProps {
   modalities: CatalogItem[]
   statuses: CatalogItem[]
+  modalityLocked?: boolean
 }
 
 export function ExpedientDataSection({
@@ -19,6 +20,7 @@ export function ExpedientDataSection({
   disabled,
   modalities,
   statuses,
+  modalityLocked = false,
 }: ExpedientDataSectionProps) {
   return (
     <Card className="overflow-hidden">
@@ -61,7 +63,7 @@ export function ExpedientDataSection({
           onChange={(event) => update('modalityId', event.target.value)}
           required
           error={errors.modalityId}
-          disabled={disabled}
+          disabled={disabled || modalityLocked}
         >
           <option value="">Selecciona una modalidad</option>
           {filterActiveCatalogItems(modalities, Number(values.modalityId) || null).map((item) => (
