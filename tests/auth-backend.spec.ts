@@ -1,5 +1,73 @@
 import { expect, test } from '@playwright/test'
-import { adminProfile, prepareRealSession } from './real-session'
+import { adminProfile, credential, prepareRealSession } from './real-session'
+
+test('una respuesta antigua no borra la sesión de un callback de Google más reciente', async ({ page }) => {
+  await prepareRealSession(page, false)
+  let requests = 0
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  let finish!: () => void
+  const oldRequestFinished = new Promise<void>((resolve) => { finish = resolve })
+  await page.route('**/api/v1/auth/me', async (route) => {
+    requests += 1
+    if (requests === 1) {
+      await gate
+      await route.fulfill({ status: 403, json: {} })
+      finish()
+    } else await route.fulfill({ json: adminProfile })
+  })
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Continuar con Google', exact: true }).click()
+  await expect.poll(() => requests).toBe(1)
+  const newest = `${credential()}-nuevo`
+  await page.evaluate((token) => {
+    (window as unknown as { qaGoogleCallback: (response: { credential: string }) => void }).qaGoogleCallback({ credential: token })
+  }, newest)
+  await expect(page).toHaveURL(/\/inicio$/)
+  release()
+  await oldRequestFinished
+  // La petición anterior fue abortada; no debe producir una respuesta que invalide la sesión.
+  expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).toBe(newest)
+  await expect(page.getByRole('heading', { name: 'Panel de control' })).toBeVisible()
+})
+
+test('una validación de Google que tarda más de ocho segundos entra sin repetir el login', async ({ page }) => {
+  await page.clock.install()
+  await prepareRealSession(page, false)
+  let requests = 0
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/auth/me', async (route) => {
+    requests += 1
+    await gate
+    await route.fulfill({ json: adminProfile })
+  })
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Continuar con Google', exact: true }).click()
+  await expect.poll(() => requests).toBe(1)
+  await page.clock.fastForward(9000)
+  await expect(page.getByRole('status')).toContainText('Validando credenciales')
+  expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).not.toBeNull()
+  release()
+  await expect(page).toHaveURL(/\/inicio$/)
+  expect(requests).toBe(1)
+})
+
+test('el límite de validación se presenta como problema de conexión y permite reintentar', async ({ page }) => {
+  await page.clock.install()
+  await prepareRealSession(page, false)
+  let requests = 0
+  await page.route('**/api/v1/auth/me', () => { requests += 1 })
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Continuar con Google', exact: true }).click()
+  await expect.poll(() => requests).toBe(1)
+  await page.clock.fastForward(60_001)
+  await expect(page.getByRole('alert')).toContainText('Sin conexión con el servidor')
+  expect(await page.evaluate(() => sessionStorage.getItem('unsa.auth-token'))).toBeNull()
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: adminProfile }))
+  await page.getByRole('button', { name: 'Continuar con Google', exact: true }).click()
+  await expect(page).toHaveURL(/\/inicio$/)
+})
 
 test('el botón de Google se renderiza visible y se adapta al cambiar entre móvil y escritorio', async ({ page }) => {
   await prepareRealSession(page, false)

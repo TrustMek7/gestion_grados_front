@@ -11,6 +11,9 @@ import { getCurrentUser } from './api/auth-service'
 import { isDemoAuthEnabled } from './auth-mode'
 import { ADMIN_ROLE } from './roles'
 
+// /auth/me puede esperar hasta 30 s por una conexión a la BD, además de validar el JWT.
+const verificationTimeout = 60_000
+
 function initialState(): AuthState {
   if (getStoredToken()) return { status: 'authenticating' }
   if (!isDemoAuthEnabled()) return { status: 'anonymous' }
@@ -44,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     verification.current?.abort()
     const controller = new AbortController()
     verification.current = controller
-    const timeout = setTimeout(() => controller.abort(), 8000)
+    const timeout = setTimeout(() => controller.abort(), verificationTimeout)
     try {
       const profile = await getCurrentUser(controller.signal)
       if (current !== revision.current) return
@@ -63,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const status = error instanceof ApiError && error.status === 401 ? 'expired'
         : error instanceof ApiError && error.status === 403 ? 'denied'
           : error instanceof ApiError && error.status === 404 ? 'notFound'
-            : error instanceof NetworkError ? 'networkError' : 'error'
+            : controller.signal.aborted || error instanceof NetworkError ? 'networkError' : 'error'
       setState({ status })
     } finally { clearTimeout(timeout) }
   }, [])
