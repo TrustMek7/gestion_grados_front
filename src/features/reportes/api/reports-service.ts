@@ -6,13 +6,14 @@ import type { ReportResponse } from './report-types'
 export type { ReportCell, ReportResponse } from './report-types'
 
 export interface ServerReportFilters {
+  semester: string
   year: string
   schoolId: string
   modalityId: string
   teacherId: string
 }
 
-export const emptyServerReportFilters: ServerReportFilters = { year: '', schoolId: '', modalityId: '', teacherId: '' }
+export const emptyServerReportFilters: ServerReportFilters = { semester: '', year: '', schoolId: '', modalityId: '', teacherId: '' }
 
 const routes: Record<ReportType, string> = {
   estadisticas: 'statistics',
@@ -25,7 +26,7 @@ const routes: Record<ReportType, string> = {
 const supported: Record<ReportType, (keyof ServerReportFilters)[]> = {
   estadisticas: ['year', 'schoolId', 'modalityId'],
   docentes: ['year', 'teacherId'],
-  sorteos: ['year', 'schoolId'],
+  sorteos: ['year', 'schoolId', 'semester'],
   trabajos: ['year', 'schoolId', 'modalityId'],
 }
 

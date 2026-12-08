@@ -125,7 +125,8 @@ export function validateDossier(input: DossierInput, records: Dossier[], previou
   const errors: Partial<Record<keyof DossierInput, string>> = {}
   if (!/^[A-Z0-9][A-Z0-9-]{2,39}$/i.test(input.id)) errors.id = 'Usa entre 3 y 40 letras, números o guiones.'
   else if (records.some((record) => record.id !== previousId && record.id.toUpperCase() === input.id.toUpperCase())) errors.id = 'Este número de expediente ya existe.'
-  if (!input.graduate.trim() || input.graduate.length > 120) errors.graduate = 'Ingresa los nombres y apellidos (máximo 120 caracteres).'
+  if (!input.graduate.trim() || input.graduate.trim().length > 300) errors.graduate = 'Ingresa los nombres y apellidos (máximo 300 caracteres).'
+  else if (!/^[\p{L}][\p{L}\p{M}]*(?:[ '’-]+[\p{L}][\p{L}\p{M}]*)*$/u.test(input.graduate.trim())) errors.graduate = 'Usa letras, espacios, apóstrofes o guiones en los nombres y apellidos.'
   if (!input.studentCode.trim() || input.studentCode.length > 30) errors.studentCode = 'Ingresa un código de graduando (máximo 30 caracteres).'
   if (!schools.includes(input.school)) errors.school = 'Selecciona una escuela profesional.'
   if (input.program.length > 120) errors.program = 'Usa un máximo de 120 caracteres.'

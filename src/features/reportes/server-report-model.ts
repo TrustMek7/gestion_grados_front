@@ -61,7 +61,7 @@ export function buildServerReport(response: ReportResponse, type: ReportType, cu
     const expedient = column(response, 'Expediente')
     const selected = response.rows.flatMap((row) => teachers(row).split(';').map((name) => name.trim()).filter(Boolean))
     return {
-      note: 'Año de realización del sorteo; escuela del expediente. Resultados registrados de sorteos externos a la aplicación.',
+      note: 'Año y semestre de realización del sorteo (enero–junio o julio–diciembre); escuela del expediente. Resultados registrados de sorteos externos a la aplicación.',
       stats: [['Sorteos registrados', rows.length], ['Docentes seleccionados', new Set(selected).size], ['Expedientes', new Set(response.rows.map(expedient)).size]],
       table,
       distributions: [],

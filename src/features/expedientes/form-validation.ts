@@ -55,6 +55,10 @@ export function validateExpedientForm(values: ExpedientValidationValues): FormFi
     if (!firstNames) errors.firstNames = 'Ingresa los nombres del egresado.'
     else if (firstNames.length > 150) errors.firstNames = 'Los nombres no pueden superar los 150 caracteres.'
 
+    if (firstNames && !/^[\p{L}][\p{L}\p{M}]*(?:[ '’-]+[\p{L}][\p{L}\p{M}]*)*$/u.test(firstNames)) errors.firstNames = 'Usa letras, espacios, apóstrofes o guiones.'
+    if (lastNames && !/^[\p{L}][\p{L}\p{M}]*(?:[ '’-]+[\p{L}][\p{L}\p{M}]*)*$/u.test(lastNames)) errors.lastNames = 'Usa letras, espacios, apóstrofes o guiones.'
+    if (`${firstNames} ${lastNames}`.length > 300) errors.firstNames = 'Los nombres y apellidos no pueden superar los 300 caracteres.'
+
     if (!lastNames) errors.lastNames = 'Ingresa los apellidos del egresado.'
     else if (lastNames.length > 150) errors.lastNames = 'Los apellidos no pueden superar los 150 caracteres.'
 

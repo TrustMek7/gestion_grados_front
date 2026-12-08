@@ -30,7 +30,7 @@ export function ServerReportView({ type }: { type: ReportType }) {
   const [message, setMessage] = useState('')
   const [exportError, setExportError] = useState('')
   const validYear = !filters.year || (/^\d{4}$/.test(filters.year) && Number(filters.year) >= 1900)
-  const key = `${type}:${filters.year}:${filters.schoolId}:${filters.modalityId}:${filters.teacherId}:${attempt}`
+  const key = `${type}:${filters.year}:${filters.schoolId}:${filters.modalityId}:${filters.teacherId}:${filters.semester}:${attempt}`
   const data = result?.key === key ? result.data : undefined
   const error = result?.key === key ? result.error : undefined
   const catalogsReady = catalogs?.attempt === catalogAttempt && !catalogs.error
@@ -71,6 +71,7 @@ export function ServerReportView({ type }: { type: ReportType }) {
     try {
       await downloadReport(report, [
         [yearLabel(type), filters.year || 'Todos'],
+        ...(type === 'sorteos' ? [['Semestre', filters.semester ? `${filters.semester} (${filters.semester === '1' ? 'enero–junio' : 'julio–diciembre'})` : 'Todos']] as [string, string][] : []),
         ['Escuela del expediente', label(catalogs?.schools, filters.schoolId, 'Todas')],
         ['Modalidad', type === 'estadisticas' || type === 'trabajos' ? label(catalogs?.modalities, filters.modalityId, 'Todas') : 'Todas'],
         ['Docente', type === 'docentes' ? label(catalogs?.teachers, filters.teacherId, 'Todos') : 'Todos'],
@@ -88,6 +89,7 @@ export function ServerReportView({ type }: { type: ReportType }) {
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <InputField label={yearLabel(type)} type="number" min={1900} max={9999} value={filters.year} placeholder="Todos los años" onChange={(event) => filter('year', event.target.value)} />
         <SelectField label="Escuela del expediente" value={filters.schoolId} disabled={!catalogsReady} onChange={(event) => filter('schoolId', event.target.value)}><option value="">Todas las escuelas</option>{catalogs?.schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>
+        {type === 'sorteos' && <SelectField label="Semestre del sorteo" value={filters.semester} onChange={(event) => filter('semester', event.target.value)}><option value="">Todos los semestres</option><option value="1">Primer semestre (enero–junio)</option><option value="2">Segundo semestre (julio–diciembre)</option></SelectField>}
         {type === 'docentes'
           ? <SelectField label="Docente" value={filters.teacherId} disabled={!catalogsReady} onChange={(event) => filter('teacherId', event.target.value)}><option value="">Todos los docentes</option>{catalogs?.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>
           : type !== 'sorteos' && <SelectField label="Modalidad" value={filters.modalityId} disabled={!catalogsReady} onChange={(event) => filter('modalityId', event.target.value)}><option value="">Todas las modalidades</option>{catalogs?.modalities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField>}

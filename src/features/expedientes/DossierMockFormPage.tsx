@@ -81,7 +81,7 @@ function DossierForm({ record }: { record?: Dossier }) {
           </div>
         </div></Card>
         <Card className="p-5 sm:p-6"><h2 className="mb-5 text-lg font-semibold">Datos del graduando</h2><div className="grid gap-5 sm:grid-cols-2">
-          <InputField label="Nombres y apellidos" value={draft.graduate} onChange={(event) => update('graduate', event.target.value)} error={errors.graduate} required maxLength={120} autoComplete="off" />
+          <InputField label="Nombres y apellidos" value={draft.graduate} onChange={(event) => update('graduate', event.target.value)} error={errors.graduate} required maxLength={300} autoComplete="off" />
           <InputField label="Código del graduando" value={draft.studentCode} onChange={(event) => update('studentCode', event.target.value)} error={errors.studentCode} required maxLength={30} autoComplete="off" placeholder="DEMO-GR-0013" />
           <div><SelectField label="Escuela profesional *" value={draft.school} onChange={(event) => update('school', event.target.value)} required aria-invalid={Boolean(errors.school)} aria-describedby={errors.school ? 'school-error' : undefined}><option value="">Selecciona una escuela</option>{schools.map((value) => <option key={value}>{value}</option>)}</SelectField>{errors.school && <p id="school-error" className="mt-1.5 text-xs text-danger">{errors.school}</p>}</div>
           <div>

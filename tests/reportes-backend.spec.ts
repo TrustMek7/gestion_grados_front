@@ -83,6 +83,14 @@ test('consume /reports con IDs de catálogo, muestra indicadores y exporta todas
   await expect(stats).toHaveText(['1', '1', '1'])
 
   await page.getByRole('link', { name: 'Sorteos externos' }).click()
+  await page.getByLabel('Semestre del sorteo').selectOption('2')
+  await page.getByLabel('Año del sorteo').fill('2026')
+  await expect.poll(() => requests.at(-1)).toBe('draws?year=2026&semester=2')
+  await page.getByLabel('Escuela del expediente').selectOption('7')
+  await expect.poll(() => requests.at(-1)).toBe('draws?year=2026&schoolId=7&semester=2')
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click()
+  await expect(page.getByLabel('Semestre del sorteo')).toHaveValue('')
+  await expect.poll(() => requests.at(-1)).toBe('draws')
   await expect(page.getByText('Sin datos para este reporte')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Exportar a Excel (.xlsx)' })).toBeDisabled()
   for (const width of [320, 1440]) {
